@@ -122,20 +122,16 @@ html[data-tide] [data-sidebar-navigation-root] {
   --color-background-secondary-ghost-active:var(--tide-tint);
   background: transparent !important;
 }
-/* The right pane keeps inactive tabs mounted. Only the visible side chat should
-   clear the two panel fills and reveal the same live scene as the main thread. */
-html[data-tide] :is(body,aside[data-app-shell-focus-area="right-panel"],[class~="electron:before:bg-surface"]):has(
-  [data-app-shell-tab-panel-controller="right"]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]):not([hidden],[inert],[aria-hidden=true],[inert] *)
+/* A browser tab can reuse its ID after leaving the new tab page. Follow the
+   visible surface so retained tabs never clear the backing of a file or site. */
+html[data-tide] :is(aside[data-app-shell-focus-area="right-panel"],[class~="electron:before:bg-surface"]):has(
+  :is(
+    [data-app-shell-tab-panel-controller="right"]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]),
+    [data-app-shell-tab-panel-controller="right"] [data-new-tab-scroll-root]
+  ):not([hidden],[inert],[aria-hidden=true],:is([hidden],[inert],[aria-hidden=true],[data-app-shell-active-page=false]) *)
 ) {
   /* macOS can paint an extra opaque backing behind both panes in split view. */
   &[class~="electron:before:bg-surface"]::before { background:transparent !important; }
-
-  /* Keep the launcher above the native send button as the draft grows. */
-  &:is(body) > #tide-atelier {
-    top:12px; bottom:clamp(12px, anchor(--tide-side-input top, 0px) + 12px, 45dvh);
-    display:flex; align-items:flex-end; pointer-events:none;
-    --tide-panel-limit:calc(100% - 44px);
-  }
   &:is(aside) {
     --app-shell-panel-background: transparent;
     --color-text: var(--tide-ink);
@@ -159,12 +155,48 @@ html[data-tide] :is(body,aside[data-app-shell-focus-area="right-panel"],[class~=
     }
   }
 }
-html[data-tide] [data-app-shell-tab-controller]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]) {
+/* Keep the launcher above the send button only while a side chat is open. */
+html[data-tide] body:has(
+  [data-app-shell-tab-panel-controller="right"]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]):not(
+    [hidden],[inert],[aria-hidden=true],:is([hidden],[inert],[aria-hidden=true],[data-app-shell-active-page=false]) *
+  )
+) > #tide-atelier {
+  top:12px; bottom:clamp(12px, anchor(--tide-side-input top, 0px) + 12px, 45dvh);
+  display:flex; align-items:flex-end; pointer-events:none;
+  --tide-panel-limit:calc(100% - 44px);
+}
+html[data-tide] [data-app-shell-tab-controller="right"] {
   --color-background-secondary-ghost-hover:var(--tide-tint);
   & [role=tab][aria-selected=true] {
     color:var(--tide-accent) !important;
     box-shadow:inset 0 -2px var(--tide-accent);
   }
+}
+/* The new tab scroll area paints an additional solid surface over the shell. */
+html[data-tide] [data-app-shell-tab-panel-controller="right"] [data-new-tab-scroll-root] {
+  background:transparent !important;
+  --color-codex-description:var(--tide-soft);
+  --color-text-tertiary:var(--tide-soft);
+  & [data-menu-overlay-surface]:has([data-browser-sidebar-address-input]) {
+    --tide-stroke:color-mix(in srgb,var(--tide-accent) 33%,var(--tide-line));
+    background:var(--tide-glass);
+    box-shadow:inset 0 0 0 1px var(--tide-stroke), 0 6px 22px -8px var(--tide-shadow);
+    &:focus-within { --tide-stroke:var(--tide-accent); }
+    & input { color:var(--tide-ink); caret-color:var(--tide-accent); }
+    & input::placeholder { color:var(--tide-quiet); opacity:1; }
+  }
+  & button > .bg-secondary-soft {
+    background:linear-gradient(135deg,var(--tide-tint),transparent),var(--tide-glass);
+    box-shadow:inset 0 0 0 1px var(--tide-line);
+    & svg { color:var(--tide-accent); }
+  }
+  & button:is(:hover,:focus-visible) > .bg-secondary-soft {
+    background-color:var(--tide-bubble);
+    box-shadow:inset 0 0 0 1px var(--tide-accent);
+  }
+  & section li > button { background-color:var(--tide-pane); }
+  & section li > button:is(:hover,:focus-visible) { background-color:var(--tide-bubble); }
+  & button:focus-visible { outline:2px solid var(--tide-accent); outline-offset:2px; }
 }
 html[data-tide] #tide-workshop {
   display:flex; flex:none; align-items:center; gap:9px; width:100%; min-width:0; min-height:35px;

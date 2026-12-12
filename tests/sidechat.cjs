@@ -104,9 +104,58 @@ async function test() {
     });
     assert.deepEqual(await fills(),Array(3).fill('rgb(255, 255, 255)'));
     assert.equal((await open.boundingBox()).y,initial.y);
+    // The new tab adds its own surface on top of both shell fills. It can also
+    // appear inside a browser tab whose ID survives navigation to a real page.
+    await page.evaluate(() => {
+      const tab = document.querySelector('[data-tab-id="file:sample"]');
+      tab.hidden = true;
+      tab.insertAdjacentHTML('afterend',`
+        <div id="new-tab" role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="workspace-new-tab:sample">
+          <div data-new-tab-scroll-root class="bg-surface" style="background:var(--color-surface)">
+            <div data-menu-overlay-surface><input data-browser-sidebar-address-input placeholder="URL"></div>
+            <section><div class="grid"><button type="button"><div class="bg-secondary-soft"><svg></svg>终端</div></button></div></section>
+            <section><ul><li><button type="button">preview.html</button></li></ul></section>
+          </div>
+        </div>`);
+    });
+    const launcher = page.locator('[data-new-tab-scroll-root]');
+    const search = launcher.locator('input');
+    const tile = launcher.locator('.grid button');
+    const result = launcher.locator('li button');
+    const background = locator => locator.evaluate(el => getComputedStyle(el).backgroundColor);
+    for (const [id,scene] of [['workspace-new-tab:sample','tidal'],['browser:sample','inkwash']]) {
+      await page.locator('#new-tab').evaluate((el,id) => el.dataset.tabId=id,id);
+      await page.locator('[data-pick='+scene+']').click();
+      assert.deepEqual(await fills(),Array(3).fill('rgba(0, 0, 0, 0)'),id);
+      assert.equal(await background(launcher),'rgba(0, 0, 0, 0)');
+      assert.equal((await open.boundingBox()).y,initial.y);
+      const surface = launcher.locator('[data-menu-overlay-surface]');
+      const shadow = () => surface.evaluate(el => getComputedStyle(el).boxShadow);
+      const idle = await shadow();
+      await search.fill('示例');
+      assert.notEqual(await shadow(),idle);
+      assert.equal(await search.evaluate(el => getComputedStyle(el).color),
+        scene==='tidal'?'rgb(240, 246, 255)':'rgb(28, 43, 43)');
+      const resting = await background(tile.locator('div'));
+      await page.keyboard.press('Tab');
+      assert.ok(await tile.evaluate(el => el.matches(':focus-visible')));
+      assert.notEqual(await background(tile.locator('div')),resting);
+      const normal = await background(result);
+      await result.hover();
+      assert.notEqual(await background(result),normal);
+      await result.click({trial:true});
+    }
+    for (const attr of ['hidden','inert','aria-hidden','data-app-shell-active-page']) {
+      const wrapper = page.locator('#new-tab');
+      await wrapper.evaluate((el,key) => el.setAttribute(key,key==='data-app-shell-active-page'?'false':'true'),attr);
+      assert.deepEqual(await fills(),Array(3).fill('rgb(255, 255, 255)'),attr);
+      await wrapper.evaluate((el,key) => el.removeAttribute(key),attr);
+    }
+    await launcher.evaluate(el => el.remove());
+    assert.deepEqual(await fills(),Array(3).fill('rgb(255, 255, 255)'));
     await page.locator('#side-pane').evaluate(el => el.remove());
     assert.equal((await open.boundingBox()).y,initial.y);
-    console.log('PASS: side chat, loading and Work tabs, dark/light colors, growing draft, send button and inactive tabs');
+    console.log('PASS: side chat, new tab, search, keyboard navigation, dark/light colors, growing draft and inactive tabs');
   } finally {
     await browser.close();
   }
