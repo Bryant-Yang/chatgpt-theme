@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-codex-window-type="electron">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>星潮 · ChatGPT 主题预览</title>
+  <link rel="stylesheet" href="./theme.css">
+  <style>
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; background:#071321; color:#edf4ff; }
+    svg { flex:none; width:19px; height:19px; }
+    button,input { font:inherit; color:inherit; padding:0; border:0; margin:0; background:none; }
+    button { display:inline-flex; align-items:center; gap:10px; border-radius:9px; cursor:pointer; }
+    button:hover { background:var(--tide-tint); }
+    button:focus-visible { outline:2px solid var(--tide-accent); outline-offset:2px; }
+    #root { height:100dvh; overflow:hidden; }
+    [data-app-shell-frame] { display:flex; height:100%; }
+    aside { display:flex; flex-direction:column; flex:0 0 242px; position:relative; z-index:1; padding:0 12px 14px; }
+    .bar, header, .tools, .foot, .foot>div, .cluster { display:flex; align-items:center; }
+    .bar,header { height:54px; flex:none; padding:0 18px; }
+    .bar { padding:0 6px 0 8px; gap:8px; }
+    .lights { display:flex; gap:8px; margin-right:auto; }
+    .lights i { width:12px; height:12px; border-radius:50%; background:#ff625c; }
+    .lights i:nth-child(2) { background:#ffbf44; }
+    .lights i:last-child { background:#29c941; }
+    .icon { width:32px; height:32px; display:grid; place-content:center; color:var(--tide-soft); }
+    .list { flex:1; overflow:auto; scrollbar-width:none; }
+    .list button, .foot { width:100%; text-align:left; padding:0 11px; min-height:38px; font-weight:490; }
+    h3 { margin:26px 11px 6px; font-size:12px; font-weight:550; color:var(--tide-quiet); }
+    .list button[data-sidebar-cycle-item] { min-height:36px; margin-bottom:2px; font-weight:400; font-size:13.5px; }
+    .list button span { margin-left:auto; color:var(--tide-quiet); font-size:11px; }
+    .foot { gap:11px; padding:10px 9px 0; margin-top:12px; border-top:1px solid var(--tide-line); font-size:13px; }
+    .foot>div { justify-content:center; border-radius:50%; width:32px; height:32px; background:var(--tide-tint); color:var(--tide-accent); }
+    .foot button { margin-left:auto; }
+    main { flex:1; min-width:0; }
+    [data-app-shell-main-pane] { height:100%; display:flex; flex-direction:column; position:relative; }
+    header { gap:12px; font-weight:570; font-size:16px; }
+    header .muted { font-size:12px; color:var(--tide-quiet); font-weight:420; }
+    #read { margin-left:auto; padding:7px 10px; font-size:13px; color:var(--tide-soft); background:var(--tide-pane); }
+    .scroll { flex:1; min-height:0; overflow:auto; }
+    .welcome { text-align:center; font-weight:540; font-size:clamp(24px,2.3vw,32px); letter-spacing:-.025em; margin:0 0 26px; }
+    [data-tide=dark] .welcome { text-shadow:0 1px 12px #02102eb0; }
+    body { --thread-content-max-width:48rem; --padding-toolbar:1rem; }
+    article,[data-thread-scroll-footer] {
+      width:100%; max-width:var(--thread-content-max-width); padding-inline:var(--padding-toolbar); margin-inline:auto;
+    }
+    [data-thread-scroll-footer] { margin-bottom:52px; }
+    .home [data-thread-scroll-footer] { margin:auto auto 0; transform:translateY(-8px); }
+    .home::after { content:""; flex:.99; }
+    .home .scroll { flex:.82; }
+    form { padding:18px 16px 13px; border-radius:27px; }
+    #entry { width:100%; height:28px; display:block; outline:0; font-size:16px; padding:0 7px; }
+    #entry::placeholder { color:var(--tide-quiet); }
+    .tools { margin-top:20px; gap:8px; }
+    .tools .icon { border-radius:50%; }
+    .tools .icon:first-child { color:var(--tide-ink); }
+    .tools .icon svg { width:21px; height:21px; }
+    #current { font-size:13px; color:var(--tide-soft); padding:6px 8px; gap:5px; }
+    #current svg { width:14px; }
+    [data-composer-trailing-controls] { margin-left:auto; }
+    .send { width:36px; height:36px; border-radius:50%; justify-content:center; }
+    .send:hover { transform:translateY(-1px); }
+    #hint { color:var(--tide-soft); font-size:12px; text-align:center; margin-top:10px; padding:4px; background:var(--tide-pane); border-radius:12px; }
+    article { padding-block:42px; font-size:16px; }
+    [data-user-message-bubble] { width:fit-content; margin:0 0 40px auto; max-width:84%; padding:11px 18px; border-radius:21px; }
+    [data-markdown-text-style] { line-height:1.85; }
+    h2 { font-size:20px; margin:0 0 14px; font-weight:620; }
+    p { margin:0 0 15px; }
+    blockquote { border-left:3px solid; padding:2px 0 2px 16px; margin:24px 0; color:var(--tide-soft); }
+    .read-again { padding:6px 9px; margin:0 0 0 -8px; font-size:13px; color:var(--tide-soft); }
+    .read-again svg { width:16px; }
+    @media(max-width:840px) {
+      aside { position:absolute; inset:0 auto 0 0; width:min(272px,86vw); background-color:var(--tide-base)!important; }
+      [data-thread-scroll-footer] { margin-bottom:62px; }
+      header { padding:0 10px; gap:6px; }
+    }
+    @media(max-width:500px) { header .muted { display:none; } .home .scroll { flex:1.1; } }
+    @media(max-height:470px) { .welcome { display:none; } form { padding:10px; } .tools { margin-top:5px; } }
+    [data-app-navigation-rail] { width:56px; display:flex; flex:none; flex-direction:column; align-items:center; padding:61px 0 18px; gap:10px; }
+    [data-app-navigation-rail] button { width:35px; height:35px; color:var(--tide-soft); }
+    [data-app-navigation-rail] button:last-child { margin-top:auto; }
+    [data-app-navigation-rail] svg { width:20px; height:20px; }
+    [data-sidebar-active] svg { color:var(--tide-accent); }
+    .list button span[data-thread-title] { color:inherit; font-size:inherit; margin:0; }
+    [data-sidebar-sticky-heading] { margin:23px 0 5px; padding:4px 11px; border-radius:7px; font-size:12px; }
+    .bar { justify-content:flex-end; }
+    .lights { position:fixed; left:19px; top:21px; z-index:5; pointer-events:none; }
+    [data-app-shell-sidebar-history] { display:flex; margin-left:auto; }
+    [data-app-shell-sidebar-history] button { width:26px; }
+    [data-app-shell-sidebar-history] button:disabled { opacity:.35; cursor:default; background:none; }
+    [data-tide-zen] #read { opacity:.4; }
+    [data-tide-zen] #read:is(:hover,:focus-visible) { opacity:1; }
+    .bar [data-toggle] { margin-left:8px; }
+    @media(min-width:841px) { .foot [data-tune] { display:none; } [data-app-shell-frame]:has(aside[hidden]) header { padding-left:44px; } }
+    @media(max-width:840px) {
+      [data-app-navigation-rail],.lights { display:none; }
+      aside { --tide-sidebar:95%; }
+      .bar { justify-content:flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+    <symbol id="side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+    <symbol id="new" viewBox="0 0 24 24"><path d="M12 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5M10 14l1-3L18 4a1.5 1.5 0 0 1 2 2l-7 7z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.3"/><path d="M16 16l5 5"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12h2m14 0h2M12 3v2m0 14v2M5.5 5.5l1.4 1.4m10.2 10.2 1.4 1.4m-13 0 1.4-1.4M17.1 6.9l1.4-1.4"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M20 15l-4-4-8 9"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" stroke-width="2.2"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M5 17a9 9 0 1 1 4 3l-5 1z"/></symbol>
+    <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.6 5-3.4m4-5.2c1.4-2 2.6-3.4 4-3.4h3m-3-3 3 3-3 3"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14a9 9 0 1 1-11-11 8.5 8.5 0 0 0 11 11z"/></symbol>
+    <symbol id="tideSpark" viewBox="0 0 24 24"><path d="M10 4q0 9 8 9-8 0-8 8 0-8-8-8 8 0 8-9ZM18 2v6m-3-3h6M20 17v4m-2-2h4"/></symbol>
+    <symbol id="tideFocus" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M10 2h4m-2 7v4l3 2m4-9 1.5-1.5"/></symbol>
+    <symbol id="tideAudio" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="forward" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  </defs></svg>
+  <div id="root"><div data-app-shell-frame data-app-shell-page-surface="true">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <nav aria-label="预览导航" data-app-navigation-rail>
+      <button class="icon" data-icon="chat" data-sidebar-destination="chat" aria-current="page" aria-label="对话" title="对话"></button>
+      <button class="icon" data-icon="grid" data-sidebar-destination="gallery" aria-label="场景" title="场景"></button>
+      <button class="icon" data-icon="tideSpark" data-sidebar-destination="fx" aria-label="动效" title="动效"></button>
+      <button class="icon" data-icon="tideFocus" data-sidebar-destination="focus" aria-label="专注" title="专注"></button>
+      <button class="icon" data-icon="tideAudio" data-sidebar-destination="audio" aria-label="声音" title="声音"></button>
+      <button class="icon" data-icon="sun" data-sidebar-destination="tune" aria-label="视觉" title="视觉"></button>
+    </nav>
+    <aside class="app-shell-left-panel" data-app-shell-left-panel-appearance="default">
+      <div class="bar">
+        <div data-app-shell-sidebar-history>
+          <button disabled class="icon" data-icon="back" data-history="-1" aria-label="后退"></button>
+          <button disabled class="icon" data-icon="forward" data-history="1" aria-label="前进"></button>
+        </div>
+        <button class="icon" data-icon="side" data-app-shell-sidebar-trigger data-toggle aria-label="收起侧栏"></button></div>
+      <div class="list" data-sidebar-navigation-root>
+        <div data-sidebar-nav-list>
+          <button data-icon="new" data-sidebar-cycle-item data-sidebar-destination="new" id="home">新聊天</button>
+          <button data-icon="search" data-sidebar-cycle-item data-sidebar-destination="search" id="searchScene">搜索场景</button>
+        </div>
+        <h3 data-sidebar-sticky-heading>收藏</h3>
+        <button data-icon="folder" data-app-action-sidebar-project-row data-pick="tidal">星潮</button>
+        <button data-icon="folder" data-app-action-sidebar-project-row data-pick="opensea">远海海平线</button>
+        <button data-icon="folder" data-app-action-sidebar-project-row data-pick="inkwash">水墨云海</button>
+        <h3 data-sidebar-sticky-heading>聊天示例</h3>
+        <div id="samples"></div>
+      </div>
+      <div class="foot"><div data-icon="moon"></div>本地预览<button class="icon" data-tune data-icon="sun" aria-label="调整光影"></button></div>
+    </aside>
+    <main data-app-shell-main-surface="default">
+      <div data-app-shell-main-pane data-request-input-activity-root class="home">
+        <header data-app-shell-titlebar>
+          <button class="icon" data-icon="side" data-toggle hidden aria-label="展开侧栏"></button>
+          ChatGPT <span class="muted">主题预览</span>
+          <button id="read" data-icon="chat"><span>查看对话</span></button>
+        </header>
+        <div class="scroll thread-scroll-container">
+          <article data-thread-user-message-navigation-content class="max-w-(--thread-body-max-width)" hidden>
+            <div data-user-message-bubble></div>
+            <div data-markdown-text-style="assistant-message"></div>
+            <button class="read-again" data-icon="shuffle">再看一段</button>
+          </article>
+        </div>
+        <div data-thread-scroll-footer data-pip-obstacle="thread-footer" class="max-w-(--thread-body-max-width)">
+          <h1 class="welcome">今天想聊点什么？</h1>
+          <form data-chatgpt-composer data-composer-surface-variant="default">
+            <input id="entry" autocomplete="off" aria-label="输入场景名称" placeholder="输入场景名，试试「水墨云海」">
+            <div class="tools">
+              <button type="button" class="icon" data-gallery data-icon="plus" aria-label="打开场景库"></button>
+              <button type="button" id="current" data-gallery><span></span><span data-icon="down" class="cluster"></span></button>
+              <div data-composer-trailing-controls>
+                <button class="send bg-composer-primary" data-icon="arrow" title="切换场景" aria-label="切换场景"></button>
+              </div>
+            </div>
+          </form>
+          <div id="hint" role="status" hidden>未找到这个场景。点加号可查看全部场景。</div>
+        </div>
+      </div>
+    </main>
+  </div></div>
+  <script src="./scenes.js"></script><script src="./tidal.js"></script><script src="./stills.js"></script><script src="./effects.js"></script><script src="./sound.js"></script><script src="./focus.js"></script><script src="./studio.js"></script>
+  <script>
+    const examples = [
+      ['星环下的潮汐','假如地球也有星环，夜晚会是什么样？','一条横跨天空的银色长河','站在赤道上，星环几乎侧对着你。你看到的是一条穿过天顶的细线，向东、西两端延伸，一直没入地平线。','沿着海岸向北走，细线逐渐展开成弧形的光带。到了中纬度地区，整片南方天空都能看见它。','如果星环足够明亮，潮水每退一次，湿沙上都会多出另一片天空。'],
+      ['声音里的远海','怎么用三层声音做出远海的感觉？','把远近分给耳朵','最远的一层用低沉的风声做底。海浪放在中间，让每次拍岸的间隔略有不同。','近处只留一点水沫和碎石滚动的声音。它们偶尔从左边或右边出现，听众就会觉得自己站在岸上。','试着静音最近的那层。海岸会一下子退到很远的地方。'],
+      ['山水画里的留白','为什么画家常在两座山之间留出空白？','一片纸，可以有多远','先看近山的树。树干、枝杈和石头的纹理都看得很清楚。再看远山，往往只剩一条淡淡的轮廓。','两层山之间那一片没有落墨的纸，就成了水汽、云和看不见的路。','眼睛从浓墨走到淡墨，中间的距离由你自己补全。'],
+      ['雨夜的分镜草稿','写一个没有台词的雨夜开场。','末班车','一滴雨沿车窗向下滑。隔着玻璃，便利店的灯牌被拉成一条模糊的光带。','车停了。镜头留在空座位上，只听见一把折伞被撑开的声音。车门合拢后，画面里那把伞才慢慢出现。','雨声突然小了一半。镜头已经到了伞下。'],
+      ['极光为什么是绿色的','极光的颜色和高度有关吗？','夜空中的氧原子','太阳风带来的能量让高层大气里的粒子进入激发态。它们释放能量时，我们就看见了光。','常见的绿色来自氧原子，波长约为 557.7 纳米。在更高、更稀薄的大气里，氧原子也能发出红光。','同一场极光，上缘可能泛红，下方却是一层流动的绿色。'],
+      ['用光写一首短诗','给清晨的窗影写一首小诗。','六点零七分','太阳把百叶窗借去，\n在墙上画了五线谱。','一只鸟停在电线上，\n早餐的水烧开了。','整间屋子，只有那只鸟没有出声。']
+    ];
+    const find = sel=>document.querySelector(sel);
+    const studio = find('#tide-atelier').shadowRoot;
+    const small = matchMedia('(max-width:840px)');
+    const side = show=>{
+      find('aside').hidden=!show;
+      find('header [data-toggle]').hidden=show;
+    };
+    side(!small.matches);
+    small.onchange=()=>side(!small.matches);
+    for(const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin',
+      '<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#'+el.dataset.icon+'"/></svg>');
+    for(const b of document.querySelectorAll('[data-toggle]')) b.onclick=()=>side(find('aside').hidden);
+    const closeSide=()=>{if(small.matches)side(false)};
+    find('main').addEventListener('pointerdown',closeSide);
+    function showPanel(id){
+      closeSide();
+      if(studio.querySelector('#panel').hidden)studio.querySelector('#open').click();
+      studio.querySelector('[data-tab='+id+']').click();
+    }
+    for(const b of document.querySelectorAll('[data-gallery]')) b.onclick=()=>showPanel('gallery');
+    find('[data-tune]').onclick=()=>showPanel('tune');
+    const rail=[...document.querySelectorAll('[data-app-navigation-rail] [data-sidebar-destination]')];
+    for(const b of rail) b.onclick=()=>{
+      const id=b.dataset.sidebarDestination;
+      if(id!=='chat')return showPanel(id);
+      if(!studio.querySelector('#panel').hidden)studio.querySelector('#close').click();
+      if(index<0)display(0);
+    };
+    const highlight=()=>{
+      const tab=studio.querySelector('#panel').hidden?'chat':studio.querySelector('[data-tab][aria-pressed=true]').dataset.tab;
+      for(const b of rail)b.setAttribute('aria-current',b.dataset.sidebarDestination===tab?'page':'false');
+    };
+    const tabObserver=new MutationObserver(highlight);
+    tabObserver.observe(studio.querySelector('nav'),{attributes:true,subtree:true,attributeFilter:['aria-pressed']});
+    tabObserver.observe(studio.querySelector('#panel'),{attributes:true,attributeFilter:['hidden']});
+    const updateLabel=()=>find('#current span').textContent=studio.querySelector('#label').textContent;
+    new MutationObserver(updateLabel).observe(find('#tide-atelier'),{attributes:true,attributeFilter:['data-scene']});
+    updateLabel();
+    function pick(id){
+      studio.querySelector('[data-id='+id+']').click();
+      closeSide();
+    }
+    for(const b of document.querySelectorAll('[data-pick]')) b.onclick=()=>pick(b.dataset.pick);
+    const field=find('#entry');
+    find('form').onsubmit=e=>{
+      e.preventDefault();
+      const text=field.value.trim().toLowerCase();
+      const cards=[...studio.querySelectorAll('.scene')];
+      if(!text) return showPanel('gallery');
+      const result=cards.find(b=>b.textContent.includes(text)||b.dataset.id===text);
+      if(!result){find('#hint').hidden=false;return;}
+      field.value='';find('#hint').hidden=true;
+      pick(result.dataset.id);
+    };
+    field.oninput=()=>find('#hint').hidden=true;
+    find('#searchScene').onclick=()=>{closeSide();field.focus()};
+    let index=-1, cursor=0;
+    const visits=[-1];
+    for (const b of document.querySelectorAll('[data-history]')) b.onclick=()=>{
+      cursor+=Number(b.dataset.history);
+      display(visits[cursor],false);
+    };
+    function display(i,record=true){
+      if(record&&i!==index) {
+        visits.splice(++cursor);
+        visits.push(i);
+      }
+      find('[data-history="-1"]').disabled=!cursor;
+      find('[data-history="1"]').disabled=cursor>=visits.length-1;
+      index=i;
+      closeSide();
+      const reading=i>=0;
+      find('article').hidden=!reading;
+      find('h1').hidden=reading;
+      find('[data-app-shell-main-pane]').classList.toggle('home',!reading);
+      find('#read span').textContent=reading?'新聊天':'查看对话';
+      document.querySelectorAll('#samples [data-sidebar-cycle-item]').forEach((b,j)=>b.setAttribute('aria-current',j===i?'page':'false'));
+      if(!reading)return;
+      const [,q,title,p1,p2,quote]=examples[i];
+      find('[data-user-message-bubble]').textContent=q;
+      find('[data-markdown-text-style]').innerHTML='<h2>'+title+'</h2><p>'+p1+'</p><p>'+p2+'</p><blockquote>'+quote+'</blockquote>';
+      find('.scroll').scrollTop=0;
+    }
+    examples.forEach(([name],i)=>{
+      const b=document.createElement('button');
+      const title=document.createElement('span');title.dataset.threadTitle='';title.textContent=name;b.append(title);
+      b.dataset.appActionSidebarThreadRow='';b.dataset.sidebarCycleItem='';b.onclick=()=>display(i);
+      find('#samples').append(b);
+    });
+    find('#home').onclick=()=>{display(-1);field.value='';find('#hint').hidden=true};
+    find('#read').onclick=()=>display(index<0?0:-1);
+    find('.read-again').onclick=()=>display((index+1)%examples.length);
+  </script>
+</body>
+</html>

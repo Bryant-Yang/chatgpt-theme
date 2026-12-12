@@ -1,0 +1,25 @@
+.DS_Store
+._*
+*.app/
+*.icns
+*.dSYM/
+*.log
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+test-results/
+playwright-report/
+dist/
+.build/
+# Opt in individual offline previews. Never include desktop captures by default.
+/previews/*
+!/previews/侧栏入口.jpg
+!/previews/智能宽度.jpg
+!/previews/侧边聊天-水墨.jpg
+!/previews/侧边聊天-星潮.jpg
+!/previews/专注.jpg
+!/previews/声音.jpg
+!/previews/动效.jpg
+!/previews/星潮.png

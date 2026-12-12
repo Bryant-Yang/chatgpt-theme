@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>local.staratelier.chatgpt-service</string>
+  <key>CFBundleName</key><string>TideAtelier</string>
+  <key>CFBundleDisplayName</key><string>星潮主题服务</string>
+  <key>CFBundleExecutable</key><string>TideAtelier</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>3</string>
+  <key>LSUIElement</key><true/>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSPortName</key><string>TideAtelier</string>
+      <key>NSMessage</key><string>openTide</string>
+      <key>NSMenuItem</key><dict><key>default</key><string>打开星潮工坊</string></dict>
+      <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.openai.codex</string></dict>
+    </dict>
+    <dict>
+      <key>NSPortName</key><string>TideAtelier</string>
+      <key>NSMessage</key><string>restoreTide</string>
+      <key>NSMenuItem</key><dict><key>default</key><string>星潮 · 还原默认外观</string></dict>
+      <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.openai.codex</string></dict>
+    </dict>
+  </array>
+</dict>
+</plist>

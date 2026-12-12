@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>local.staratelier.chatgpt-launcher</string>
+  <key>CFBundleName</key><string>ChatGPT 星潮</string>
+  <key>CFBundleExecutable</key><string>TideLauncher</string>
+  <key>CFBundleIconFile</key><string>Launcher.icns</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0.1</string>
+  <key>CFBundleVersion</key><string>2</string>
+  <key>NSAudioCaptureUsageDescription</key><string>开启「音频可视化」后，ChatGPT 会在本机分析系统播放的声音，让聊天导航刻度随节奏跳动。星潮启动器不会保存或上传音频。</string>
+  <key>LSUIElement</key><true/>
+  <key>LSMultipleInstancesProhibited</key><true/>
+</dict>
+</plist>

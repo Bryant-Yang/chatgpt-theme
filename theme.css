@@ -1,0 +1,387 @@
+/* ChatGPT macOS 26.1209. Preserve native density, typography and hit regions. */
+html[data-tide] {
+  --tide-base: #071321;
+  --tide-panel: #112433;
+  --tide-ink: #f0f6ff;
+  --tide-soft: #c1d4e4;
+  --tide-quiet: #a6becf;
+  --tide-shadow: #01091770;
+  --tide-on: #061925;
+  --tide-line: color-mix(in srgb, var(--tide-ink) 16%, transparent);
+  --tide-tint: color-mix(in srgb, var(--tide-accent) 12%, transparent);
+  --tide-pane: color-mix(in srgb, var(--tide-base) 67%, transparent);
+  --tide-glass: color-mix(in srgb, var(--tide-panel) 84%, transparent);
+  --tide-bubble: color-mix(in srgb, var(--tide-accent) 15%, var(--tide-glass));
+  --tide-raised: color-mix(in srgb, var(--tide-panel) 91%, transparent);
+  color-scheme: dark !important;
+  background: var(--tide-base) !important;
+}
+html[data-tide="light"] {
+  --tide-base: #f4f4ed;
+  --tide-panel: #fffffa;
+  --tide-ink: #1c2b2b;
+  --tide-soft: #384949;
+  --tide-quiet: #505e5d;
+  --tide-shadow: #51433121;
+  --tide-on: #fff;
+  --tide-bubble: color-mix(in srgb, var(--tide-accent) 14%, #ffffffdf);
+  color-scheme: light !important;
+}
+
+html[data-tide]:root {
+  --app-color-background-surface: var(--tide-panel) !important;
+  --app-color-background-surface-under: var(--tide-base) !important;
+  --app-color-background-elevated-primary: var(--tide-panel) !important;
+  --app-color-background-elevated-primary-opaque: var(--tide-panel) !important;
+  --app-color-background-elevated-secondary: color-mix(in srgb, var(--tide-panel), var(--tide-ink) 6%) !important;
+  --app-color-background-elevated-secondary-opaque: var(--app-color-background-elevated-secondary) !important;
+  --app-color-text-foreground: var(--tide-ink) !important;
+  --app-color-text-foreground-secondary: var(--tide-soft) !important;
+  --app-color-text-foreground-tertiary: var(--tide-quiet) !important;
+  --app-color-text-accent: var(--tide-accent) !important;
+  --app-color-icon-accent: var(--tide-accent) !important;
+  --app-color-icon-primary: var(--tide-ink) !important;
+  --app-color-icon-secondary: var(--tide-soft) !important;
+  --app-color-icon-tertiary: var(--tide-quiet) !important;
+  --app-color-border: var(--tide-line) !important;
+  --app-color-border-focus: var(--tide-accent) !important;
+  --color-background-primary-solid: var(--tide-accent) !important;
+  --color-background-primary-solid-hover: color-mix(in srgb,var(--tide-accent),var(--tide-ink) 20%) !important;
+  --color-background-primary-solid-active: var(--tide-ink) !important;
+  --color-background-neutral-solid: var(--tide-ink) !important;
+  --color-background-neutral-solid-hover: var(--tide-accent) !important;
+  --color-text-primary-solid: var(--tide-on) !important;
+  --color-text-neutral-solid: var(--tide-on) !important;
+  --color-text-inverse: var(--tide-on) !important;
+  --color-text: var(--tide-ink) !important;
+  --color-text-secondary: var(--tide-soft) !important;
+  --color-text-tertiary: var(--tide-quiet) !important;
+  --color-text-emphasis: var(--tide-ink) !important;
+  --color-text-prose: var(--tide-ink) !important;
+  --color-text-accent: var(--tide-accent) !important;
+  --color-surface: var(--tide-panel) !important;
+  --color-surface-secondary: var(--tide-base) !important;
+  --color-surface-tertiary: var(--app-color-background-elevated-secondary) !important;
+  --color-surface-elevated: var(--tide-panel) !important;
+  /* Electron can resolve these aliases against the OS palette before the theme mounts. */
+  --color-surface-elevated-secondary: var(--app-color-background-elevated-secondary) !important;
+  --color-text-user-message: var(--tide-ink) !important;
+  --color-border: var(--tide-line) !important;
+  --app-shell-sidebar-divider: var(--tide-line) !important;
+  --app-shell-page-window-fill: transparent !important;
+  --app-shell-sidebar-docked-background: transparent !important;
+}
+html[data-tide] body { background: transparent !important; isolation: isolate; color: var(--tide-ink); }
+html[data-tide] .macos-window-backdrop { opacity: 0 !important; }
+html[data-tide] body > #tide-sky {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: var(--tide-base) center/cover no-repeat;
+}
+#tide-sky canvas[hidden] { display: none !important; }
+#tide-sky canvas { display: block; width: 100%; height: 100%; }
+#tide-sky::after {
+  content: ""; position: absolute; inset: 0;
+  background: var(--tide-base); opacity: var(--tide-veil);
+}
+html[data-tide] :is(#root, [data-codex-viewport], [data-app-shell-frame],
+  [data-app-shell-workspace-row], [data-app-shell-workspace], [data-app-shell-surface-backing],
+  main[data-app-shell-main-surface="default"], [data-app-shell-main-pane],
+  [data-request-input-activity-root], [data-app-action-timeline-scroll], [data-thread-scroll-footer],
+  [data-thread-composer-backdrop], [data-turn-transcript], [data-chatgpt-conversation-turn]) {
+  background: transparent !important;
+}
+/* Keep the app's row heights, drag handles and titlebar hit targets intact. */
+html[data-tide] :is([data-app-shell-titlebar],[data-app-shell-main-titlebar]) {
+  background: linear-gradient(180deg,var(--tide-pane),transparent) !important;
+  color:var(--tide-ink);
+}
+html[data-tide] :is([data-app-shell-header-slot],[data-app-shell-sidebar-history]) button:not(:disabled):hover,
+html[data-tide] [data-app-shell-sidebar-trigger]:hover {
+  color:var(--tide-accent) !important;
+  background-color:var(--tide-tint) !important;
+}
+html[data-tide] :is(aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-app-shell-floating-left-panel],[data-app-navigation-rail]) {
+  --wallpaper-sidebar-text: var(--tide-ink);
+  --wallpaper-rail-icon-color: var(--tide-soft);
+  --tide-frost:color-mix(in srgb,var(--tide-base) var(--tide-sidebar),transparent);
+  background: radial-gradient(ellipse 115% 38% at 12% 0%,var(--tide-tint),transparent),
+    linear-gradient(163deg,transparent 55%,var(--tide-tint) 135%), var(--tide-frost) !important;
+  backdrop-filter: blur(var(--tide-blur)) saturate(128%);
+  box-shadow: inset -1px 0 var(--tide-line);
+  color:var(--tide-ink);
+  transition:opacity .2s ease;
+}
+html[data-tide] aside[data-app-shell-floating-left-panel] { --tide-sidebar:94%; }
+html[data-tide] [data-app-navigation-rail] {
+  --tide-frost:color-mix(in srgb,var(--tide-base) min(97%, var(--tide-sidebar) + 14%),transparent);
+  --color-text-secondary-ghost:var(--tide-soft);
+}
+html[data-tide] [data-sidebar-navigation-root] {
+  --color-text-secondary-ghost:var(--tide-soft);
+  --color-background-secondary-ghost-hover:var(--tide-tint);
+  --color-background-secondary-ghost-active:var(--tide-tint);
+  background: transparent !important;
+}
+/* The right pane keeps inactive tabs mounted. Only the visible side chat should
+   clear the two panel fills and reveal the same live scene as the main thread. */
+html[data-tide] :is(body,aside[data-app-shell-focus-area="right-panel"],[class~="electron:before:bg-surface"]):has(
+  [data-app-shell-tab-panel-controller="right"]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]):not([hidden],[inert],[aria-hidden=true],[inert] *)
+) {
+  /* macOS can paint an extra opaque backing behind both panes in split view. */
+  &[class~="electron:before:bg-surface"]::before { background:transparent !important; }
+
+  /* Keep the launcher above the native send button as the draft grows. */
+  &:is(body) > #tide-atelier {
+    top:12px; bottom:clamp(12px, anchor(--tide-side-input top, 0px) + 12px, 45dvh);
+    display:flex; align-items:flex-end; pointer-events:none;
+    --tide-panel-limit:calc(100% - 44px);
+  }
+  &:is(aside) {
+    --app-shell-panel-background: transparent;
+    --color-text: var(--tide-ink);
+    --color-text-secondary: var(--tide-soft);
+    --color-text-tertiary: var(--tide-quiet);
+    --color-text-prose: var(--tide-ink);
+    --color-text-secondary-ghost: var(--tide-soft);
+    --color-text-secondary-ghost-hover: var(--tide-ink);
+    --color-background-secondary-ghost-hover: var(--tide-tint);
+    --color-border: var(--tide-line);
+    --color-border-subtle: var(--tide-line);
+    --tide-frost: color-mix(in srgb, var(--tide-base) max(48%, var(--tide-read)), transparent);
+    color: var(--tide-ink);
+    background: radial-gradient(ellipse 120% 42% at 100% 0%,var(--tide-tint),transparent),
+      linear-gradient(var(--tide-pane),transparent 14%,transparent 76%,var(--tide-pane)),var(--tide-frost);
+    @media (prefers-reduced-transparency: reduce) { --tide-frost: var(--tide-base); }
+
+    & [data-thread-scroll-footer] {
+      anchor-name:--tide-side-input;
+      & > [aria-hidden=true]:is(.bg-surface,.from-surface) { --color-surface:var(--tide-pane); }
+    }
+  }
+}
+html[data-tide] [data-app-shell-tab-controller]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]) {
+  --color-background-secondary-ghost-hover:var(--tide-tint);
+  & [role=tab][aria-selected=true] {
+    color:var(--tide-accent) !important;
+    box-shadow:inset 0 -2px var(--tide-accent);
+  }
+}
+html[data-tide] #tide-workshop {
+  display:flex; flex:none; align-items:center; gap:9px; width:100%; min-width:0; min-height:35px;
+  padding:4px 10px; border:0; border-radius:10px; box-sizing:border-box; cursor:pointer;
+  -webkit-app-region:no-drag; pointer-events:auto; white-space:nowrap; overflow:hidden;
+  font:500 13.5px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  color:var(--tide-ink); background:linear-gradient(112deg,var(--tide-tint),transparent);
+}
+html[data-tide] #tide-workshop svg { color:var(--tide-accent); width:20px; height:20px; flex:none; }
+html[data-tide] #tide-workshop span {
+  overflow:hidden; text-overflow:ellipsis; margin-left:auto; padding:2px 7px; border-radius:14px;
+  color:var(--tide-accent); background:var(--tide-tint); font-size:11px;
+}
+html[data-tide] #tide-workshop:is(:hover,[aria-expanded=true]) {
+  background-color:var(--tide-tint); box-shadow:inset 0 0 0 1px var(--tide-line);
+}
+html[data-tide] [data-sidebar-sticky-heading] {
+  color:var(--tide-quiet);
+  background:linear-gradient(90deg,var(--tide-tint),transparent) !important;
+  backdrop-filter:blur(var(--tide-blur));
+}
+html[data-tide] [data-app-action-sidebar-section-toggle] { color:var(--tide-quiet); font-weight:550; }
+html[data-tide] :is([data-app-action-sidebar-project-row],[data-sidebar-project-mode]) {
+  --color-text-secondary: var(--tide-soft);
+  --color-icon-secondary:var(--tide-accent);
+}
+html[data-tide] :is([data-app-action-sidebar-project-row],[data-sidebar-project-mode]) > svg:first-child {
+  color:color-mix(in srgb,var(--tide-accent) 76%,var(--tide-soft));
+}
+html[data-tide] :is([data-app-action-sidebar-thread-row],[data-sidebar-cycle-item],[data-app-action-sidebar-project-row],[data-sidebar-destination]) {
+  border-radius:10px;
+  transition:background-color .16s, box-shadow .16s, color .16s;
+}
+html[data-tide] :is([data-sidebar-cycle-item],[data-app-action-sidebar-thread-row],[data-sidebar-destination],
+  [data-app-action-sidebar-section-toggle],[data-app-action-sidebar-project-row],[data-sidebar-project-mode]):not([aria-disabled=true],:disabled):hover {
+  background-color:var(--tide-tint) !important;
+  color:var(--tide-ink);
+}
+html[data-tide] :is([data-sidebar-active-conversation] [data-sidebar-cycle-item],
+  [data-sidebar-cycle-item][aria-current="page"], [data-sidebar-destination][aria-current="page"],
+  [data-sidebar-destination][aria-expanded=true], [data-app-action-sidebar-thread-active="true"],
+  [data-app-action-sidebar-thread-selected="true"]) {
+  --wallpaper-rail-icon-color:var(--tide-accent);
+  --wallpaper-sidebar-text:var(--tide-accent);
+  --color-text-secondary-ghost:var(--tide-accent);
+  color: var(--tide-accent) !important;
+  background: linear-gradient(102deg, color-mix(in srgb,var(--tide-accent) 22%,transparent), var(--tide-tint)) !important;
+  box-shadow: inset 3px 0 var(--tide-accent),inset 0 0 0 1px color-mix(in srgb,var(--tide-accent) 22%,transparent),
+    0 3px 15px -7px color-mix(in srgb,var(--tide-accent) 36%,transparent);
+}
+html[data-tide] [data-app-navigation-rail] [data-sidebar-destination]:is([aria-current=page],[aria-expanded=true]) {
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tide-accent) 32%,transparent),0 0 20px var(--tide-tint);
+}
+html[data-tide] :is([data-app-action-sidebar-thread-active=true],[data-app-action-sidebar-thread-selected=true],
+  [data-sidebar-active-conversation],[data-sidebar-cycle-item][aria-current=page]) [data-thread-title] { color:var(--tide-accent) !important; }
+html[data-tide] :is([data-app-navigation-rail],[data-sidebar-navigation-root]) :is(button,a,[tabindex]):focus-visible {
+  outline:2px solid var(--tide-accent); outline-offset:-2px;
+}
+html[data-tide] #tide-spot {
+  pointer-events:none; position:fixed; top:0; left:0; z-index:41; padding:1.5px; box-sizing:border-box;
+  background:radial-gradient(120px circle at var(--x) var(--y),var(--tide-accent),transparent);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); mask-composite:exclude;
+}
+html[data-tide] #tide-spot[hidden] { display:none !important; }
+html[data-tide-wide] [data-app-shell-main-pane] :is(
+  [data-request-input-activity-root],[data-thread-scroll-footer],.thread-scroll-container,[data-turn-transcript]
+):not([data-app-shell-tab-panel-controller="right"],[data-app-shell-tab-panel-controller="right"] *,[data-app-shell-focus-area="right-panel"] *) {
+  --thread-content-max-width:var(--tide-width) !important;
+  --thread-content-responsive-max-width:var(--tide-width) !important;
+}
+/* The desktop translates both the transcript and footer when a summary opens.
+   Replace that offset once. Older layouts center the same columns without it. */
+html[data-tide-smart] [data-app-shell-main-pane] {
+  & [data-request-input-activity-root][class~="[--thread-content-x:initial]"]:not(
+    [data-app-shell-tab-panel-controller="right"],[data-app-shell-tab-panel-controller="right"] *,[data-app-shell-focus-area="right-panel"] *
+  ):has(
+    [data-thread-user-message-navigation-content][class~="max-w-(--thread-body-max-width)"]
+  ) {
+    --thread-content-x:calc(-1 * var(--tide-shift)) !important;
+    --tide-column-offset:0px;
+  }
+  & :is([data-thread-user-message-navigation-content], [data-pip-obstacle="thread-footer"],
+    [data-pip-obstacle="thread-footer-leading"] > *)[class~="max-w-(--thread-body-max-width)"]:not(
+    [data-app-shell-tab-panel-controller="right"] *,[data-app-shell-focus-area="right-panel"] *
+  ) {
+    --thread-content-max-width:var(--tide-width) !important;
+    --thread-content-responsive-max-width:var(--tide-width) !important;
+    position:relative;
+    left:calc(-1 * var(--tide-column-offset, var(--tide-shift)));
+  }
+}
+/* A visual retreat avoids rewriting native sidebar state or upsetting its measurements. */
+@media (min-width:841px) {
+html[data-tide-zen] [data-app-shell-frame]:not([data-app-shell-responsive-sidebar=true]):has([data-request-input-activity-root],[data-thread-scroll-footer],[data-turn-transcript])
+  :is(aside.app-shell-left-panel,[data-app-navigation-rail]):not([data-app-shell-floating-left-panel],:hover,:focus-within,:has([data-state=open],[aria-grabbed=true])) {
+  opacity:0;
+}
+}
+html[data-tide-zen] [data-app-shell-main-pane] { --tide-read:76%; }
+html[data-tide-zen] #tide-sky::after { opacity:max(.32,var(--tide-veil)); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-tide] :is(aside.app-shell-left-panel,[data-app-navigation-rail],[data-sidebar-cycle-item],[data-sidebar-destination]) { transition:none; }
+}
+/* Shade the reading column without tinting the margins on a wide monitor. */
+html[data-tide] #root [data-app-shell-main-pane]:has(:is([data-turn-transcript],[data-chatgpt-conversation-turn],[data-user-message-bubble]:not([hidden] *))) {
+  --tide-half:min(50%, calc(var(--tide-width, var(--thread-content-max-width, 48rem)) / 2));
+  --tide-reading: color-mix(in srgb, var(--tide-base) var(--tide-read), transparent);
+  background: linear-gradient(90deg, transparent max(-200px, var(--tide-center,50%) - var(--tide-half) - 220px),
+    var(--tide-reading) calc(var(--tide-center,50%) - var(--tide-half)), var(--tide-reading) calc(var(--tide-center,50%) + var(--tide-half)),
+    transparent min(100% + 200px, var(--tide-center,50%) + var(--tide-half) + 220px)) !important;
+}
+/* The floating summary, queued prompts and edit recap share an elevated surface.
+   Keep native docked panels, inline rails and warning banners in their own layouts. */
+html[data-tide] :is([data-summary-panel-variant], [data-composer-rail-item].bg-surface-elevated-secondary) {
+  --color-text: var(--tide-ink);
+  --color-text-secondary: var(--tide-soft);
+  --color-text-tertiary: var(--tide-soft);
+  --color-codex-description: var(--tide-soft);
+  --color-text-secondary-ghost: var(--tide-soft);
+  --color-text-secondary-ghost-hover: var(--tide-ink);
+  --color-background-secondary-ghost-hover: var(--tide-tint);
+  --color-background-secondary-ghost-active: var(--tide-tint);
+  --color-border-subtle: var(--tide-line);
+  color: var(--tide-ink);
+}
+html[data-tide] :is([data-summary-panel-variant],[data-composer-rail-item]).bg-surface-elevated-secondary,
+html[data-tide] [class~="bg-surface-elevated-secondary/50"]:has(> [class~="group/turn-diff-header"]) {
+  background: var(--tide-raised) !important;
+  backdrop-filter: blur(var(--tide-blur)) saturate(125%);
+}
+html[data-tide] [data-summary-panel-variant].bg-surface-elevated-secondary {
+  box-shadow: inset 0 0 0 1px var(--tide-line), 0 12px 36px -10px var(--tide-shadow) !important;
+}
+html[data-tide] [data-composer-rail] { --color-border: var(--tide-line); }
+html[data-tide] [data-user-message-bubble] {
+  --color-text-user-message: var(--tide-ink) !important;
+  --color-background-user-message: var(--tide-bubble) !important;
+  color: var(--tide-ink) !important; background: var(--tide-bubble) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tide-accent) 24%, transparent), 0 5px 20px var(--tide-shadow);
+  backdrop-filter: blur(var(--tide-blur));
+}
+html[data-tide] [data-user-message-bubble] :is([data-markdown-text-tone="user-message"],.text-user-message) {
+  color: var(--tide-ink) !important;
+}
+html[data-tide="dark"] :is([data-markdown-text-style="assistant-message"], [data-turn-transcript]) {
+  text-shadow: 0 1px 4px #001020a6;
+}
+html[data-tide] :is(pre, [data-code-block], [data-code-block-source]) { text-shadow: none; }
+html[data-tide] [data-markdown-text-style="assistant-message"] a { color: var(--tide-accent); }
+html[data-tide] [data-markdown-text-style="assistant-message"] blockquote { border-inline-start-color: var(--tide-accent); }
+
+html[data-tide] :is([data-codex-composer="true"],[data-composer-input] [contenteditable="true"],[data-composer-input] textarea,form[data-chatgpt-composer] #entry) {
+  --color-text: var(--tide-ink);
+  color: var(--tide-ink) !important;
+  caret-color: var(--tide-accent);
+}
+html[data-tide] :is([data-composer-input],[data-composer-surface-variant]) {
+  --composer-editor-placeholder-opacity: 1 !important;
+  --opacity-composer-placeholder: 1 !important;
+}
+html[data-tide] :is([data-composer-input],[data-composer-surface-variant]) .composer-placeholder,
+html[data-tide] :is([data-composer-input],[data-composer-surface-variant]) .ProseMirror .placeholder[data-placeholder]::before,
+html[data-tide] :is([data-composer-input],[data-composer-surface-variant]) :is(textarea,input)::placeholder {
+  color: var(--tide-quiet) !important;
+  opacity: 1 !important;
+}
+html[data-tide] [data-composer-surface-variant]:not([data-composer-surface-variant=inline],[data-composer-appearance=discussion]) {
+  --tide-stroke: color-mix(in srgb, var(--tide-accent) 33%, var(--tide-line));
+  --composer-layout-surface-fill: var(--tide-glass) !important;
+  --composer-layout-surface-background: var(--tide-glass) !important;
+  --composer-layout-surface-backdrop-filter: blur(var(--tide-blur)) saturate(130%) !important;
+  --composer-layout-surface-shadow: inset 0 0 0 1px var(--tide-stroke), inset 0 1px #ffffff1a,
+    0 14px 44px -10px var(--tide-shadow) !important;
+  --color-background-composer-primary: var(--tide-accent) !important;
+  --color-text-composer-primary: var(--tide-on) !important;
+  background: var(--composer-layout-surface-fill) !important;
+  backdrop-filter: var(--composer-layout-surface-backdrop-filter) !important;
+  box-shadow: var(--composer-layout-surface-shadow) !important;
+  transition: box-shadow .25s ease;
+}
+html[data-tide] [data-composer-surface-variant]:focus-within {
+  --tide-stroke: color-mix(in srgb, var(--tide-accent) 76%, transparent) !important;
+}
+html[data-tide] [data-composer-trailing-controls] button.bg-composer-primary:not(:disabled,[aria-disabled=true],[data-composer-voice-start]) {
+  background: var(--tide-accent) !important; color: var(--tide-on) !important;
+  box-shadow: 0 0 20px var(--tide-tint);
+}
+@keyframes tide-breath {
+  from { outline: 1px solid var(--tide-tint); outline-offset: 0; }
+  to { outline: 1px solid transparent; outline-offset: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-tide][data-tide-motion] [data-composer-trailing-controls] button.size-token-button-composer.bg-neutral-solid {
+    animation: tide-breath 1.85s ease-out infinite;
+  }
+}
+/* An unconfigured, separate profile presents the centered sign-in sheet. */
+html[data-tide] #root .zoom-adjusted-viewport:not(:has([data-app-shell-frame])) > .fixed.inset-0 > .flex.h-full.w-full.bg-surface.text-default {
+  background: linear-gradient(90deg, transparent, var(--tide-pane) 42% 58%, transparent) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-tide] { --tide-pane: var(--tide-base); --tide-glass: var(--tide-panel); --tide-bubble: var(--tide-panel); --tide-raised:var(--tide-panel); }
+  html[data-tide] :is(aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-app-navigation-rail]) { --tide-frost:var(--tide-base); }
+  html[data-tide] #tide-sky::after { opacity: .85; }
+}
+
+/* Use the native stop control as the activity signal, never read the prompt. */
+@property --tide-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes tide-orbit { to { --tide-angle: 360deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-tide][data-tide-motion] [data-composer-surface-variant]:not([data-composer-surface-variant=inline],[data-composer-appearance=discussion]):has([data-composer-trailing-controls] button.size-token-button-composer.bg-neutral-solid:not(:disabled))::after {
+    content: ""; pointer-events: none; position: absolute; inset: 0;
+    border-radius: inherit; padding: 1.5px;
+    background: conic-gradient(from var(--tide-angle), transparent 0deg, var(--tide-accent) 74deg,
+      transparent 90deg 180deg, var(--tide-accent) 254deg, transparent 270deg);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    animation: tide-orbit 3.8s linear infinite;
+  }
+}
