@@ -145,9 +145,28 @@ function createTideSound() {
     clicky: [[0,4450,2.3,1.5,14],[1,6100,2,.55,10],[5,370,1.7,2,33],[6,1500,2,1.1,20],[40,3650,2.1,.65,14]],
     typewriter: [[0,1320,2.6,1.6,23],[9,3200,3,1.8,24],[10,295,1.5,2.1,43],[15,2480,12,1.2,58],[59,1960,3,.9,30]]
   };
-  function makeTap(parts) {
+  // A larger key bottoms out lower, a blue switch snaps back, and the
+  // typewriter bell rings over the moving carriage and its final stop.
+  const returns = {
+    thock: {
+      hits: [[0,970,1.9,.76,19],[2,210,2,3.3,78],[4,475,3.8,1.55,51],[60,860,2,.65,25],[63,275,2.8,1.3,49]],
+      tones: [[2,169,.30,125],[3,341,.14,78]]
+    },
+    clicky: {
+      hits: [[0,4100,2.3,1.6,15],[2,6100,2,.6,12],[8,310,1.8,2.9,48],[9,1100,2,1.25,29],
+             [71,3350,2,1.12,18],[74,5400,2,.65,18],[76,650,2.6,1.4,48]]
+    },
+    typewriter: {
+      hits: [[0,2250,3,.91,20],[5,390,2,1.8,50],[42,1150,1,.37,133],
+             [55,2500,3,.39,24],[86,2270,3,.43,24],[111,2100,3,.43,24],[132,1930,3,.48,24],
+             [150,1820,3,.53,24],[166,1510,2,.99,28],[170,275,1.8,2.8,75],[198,860,3,.81,42]],
+      tones: [[1,1480,.21,430],[1,1484,.075,355],[1,3980,.064,170],[2,5710,.026,96]]
+    }
+  };
+  function makeTap(parts, tones = []) {
     const rate = ctx.sampleRate;
-    const tap = ctx.createBuffer(1,Math.ceil(rate*.1),rate);
+    const duration = Math.max(100,...parts.map(p=>p[0]+p[4]),...tones.map(t=>t[0]+t[3]));
+    const tap = ctx.createBuffer(1,Math.ceil(rate*duration/1000),rate);
     const data = tap.getChannelData(0);
     for (const [delay,hz,q,amp,ms] of parts) {
       const w = 2*Math.PI*hz/rate, alpha = Math.sin(w)/(2*q);
@@ -161,18 +180,30 @@ function createTideSound() {
         x2=x1; x1=x; y2=y1; y1=y;
       }
     }
+    for (const [delay,hz,amp,ms] of tones) {
+      const start = Math.round(rate*delay/1000), length = rate*ms/1000;
+      for (let i=0; i<length; i++) {
+        const t = i/rate;
+        const envelope = Math.min(1,t*800)*Math.exp(-6*i/length);
+        data[start+i] += amp*envelope*Math.sin(2*Math.PI*hz*t);
+      }
+    }
     let peak = 0;
     for (const x of data) peak = Math.max(peak,Math.abs(x));
     for (let i=0; i<data.length; i++) data[i] *= .46/Math.max(peak,.001);
     return tap;
   }
-  function key(kind, value) {
+  function key(kind, value, send = false) {
     const vol = volume(value);
     if (disposed || !vol || ctx?.state !== 'running' || !Object.hasOwn(actions,kind)) return;
-    if (!taps.has(kind)) taps.set(kind,makeTap(actions[kind]));
+    const id = send ? kind+':send' : kind;
+    if (!taps.has(id)) {
+      const patch = returns[kind];
+      taps.set(id,send ? makeTap(patch.hits,patch.tones) : makeTap(actions[kind]));
+    }
     const src = ctx.createBufferSource();
-    src.buffer = taps.get(kind);
-    src.playbackRate.value = 1+white()*.065;
+    src.buffer = taps.get(id);
+    src.playbackRate.value = 1+white()*(send ? .012 : .065);
     const gain = ctx.createGain();
     gain.gain.value = vol*(.94+white()*.06);
     src.connect(gain).connect(master);

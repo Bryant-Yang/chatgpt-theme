@@ -206,7 +206,7 @@
           <button type="button" data-sound="${id}">${glyph(path)}${title}</button>`).join('')}
         </div>
         ${slider('ambientVol','环境音量')}
-        <h3>键盘</h3>
+        <div class="section-title"><h3>键盘</h3><button type="button" id="test-enter">试听回车</button></div>
         <div class="choice">${Object.entries(keys).map(([id,name])=>`
           <button type="button" data-key="${id}">${name}</button>`).join('')}</div>
         ${slider('keyVol','按键音量')}
@@ -343,6 +343,7 @@
       button.classList.toggle('playing',playing && button.dataset.sound===state.sound);
     }
     for (const button of ui.querySelectorAll('[data-key]')) button.setAttribute('aria-pressed',String(button.dataset.key===state.keyboard));
+    $('#test-enter').disabled = state.keyboard==='off' || !state.keyVol;
     for (const cb of ui.querySelectorAll('[data-setting=timerChime],[data-setting=replyChime]')) cb.checked = state[cb.dataset.setting];
   }
   async function unlock() {
@@ -371,6 +372,7 @@
   const exclude = 'dialog,[role=dialog],[role=alertdialog],[hidden],[inert],[aria-hidden=true],input[type=password]';
   const privateEdit = exclude+', [role=menu], [role=listbox], [aria-modal=true], input[type=email], [autocomplete=one-time-code], [autocomplete=current-password], [autocomplete=new-password]';
   const stopSelector = '[data-composer-trailing-controls] button.size-token-button-composer.bg-neutral-solid:not([disabled],[aria-disabled=true],[data-composer-voice-start])';
+  const sendSelector = '[data-composer-trailing-controls] button.bg-composer-primary:not(:disabled,[aria-disabled=true],[aria-busy=true],[data-composer-voice-start])';
   const composerSelector = '[data-composer-surface-variant],[data-codex-composer-root],form[data-chatgpt-composer]';
   let working, aiGlow = 0;
   function checkGeneration() {
@@ -404,6 +406,11 @@
   const imePhase = new WeakMap();
   const edits = new Set(['insertText','insertCompositionText','deleteCompositionText','insertFromComposition',
     'deleteContentBackward','deleteContentForward','insertParagraph','insertLineBreak']);
+  function canSend(editor) {
+    if (editor.matches('[aria-expanded=true],:placeholder-shown') || editor.getAttribute('aria-activedescendant')) return false;
+    const button = editor.closest(composerSelector)?.querySelector(sendSelector);
+    return button && !button.closest(exclude) && button.getClientRects().length > 0;
+  }
   function editorFeedback(event) {
     if (!event.isTrusted || document.hidden) return;
     const editor = event.target.closest?.(editSelector);
@@ -417,13 +424,25 @@
     if (type==='keydown' && (event.metaKey || event.ctrlKey || event.altKey ||
         (event.key!=='Enter' && !event.isComposing && event.keyCode!==229))) return;
     if (type==='input' && !edits.has(event.inputType)) return;
-    if (type!=='input') imePhase.set(editor,{type,timeStamp});
+    const phase = {type,timeStamp};
+    if (type!=='input') imePhase.set(editor,phase);
     if (previous && timeStamp-previous.timeStamp<120 &&
-        (type==='input' || type==='compositionupdate' && previous.type==='keydown')) return;
+        (type==='input' || type==='compositionupdate' && previous.type==='keydown')) {
+      previous.edited = true;
+      return;
+    }
     feedback.type(editor);
     if (state.keyboard==='off' && !state.replyChime) return;
-    const tap = () => sound.key(state.keyboard,state.keyVol/100);
-    if (audioReady) tap();
+    // Sample the button before the client swaps it, then let the native editor
+    // consume Enter. A line break or IME edit keeps the ordinary key sound.
+    const tap = (send=false) => sound.key(state.keyboard,state.keyVol/100,send);
+    if (type==='keydown' && event.key==='Enter' && !event.shiftKey && !event.repeat &&
+        !event.isComposing && event.keyCode!==229 && canSend(editor)) {
+      const ready = audioReady || unlock();
+      setTimeout(async () => {
+        if (await ready && !signal.aborted) tap(event.defaultPrevented && !phase.edited);
+      },0);
+    } else if (audioReady) tap();
     else unlock().then(ok=>{ if (ok) tap(); });
   }
   // The temporary textarea used while the composer mounts stops propagation at window.
@@ -741,6 +760,8 @@
       state.keyboard=key;
       syncSound(); save();
       if (key!=='off' && await unlock() && state.keyboard===key) sound.key(key,state.keyVol/100);
+    } else if (b.id==='test-enter') {
+      if (await unlock()) sound.key(state.keyboard,state.keyVol/100,true);
     } else if (b.id==='test-chime') { if (await unlock()) bell(); }
     else if (b.id==='mute') muteAll();
     else if (b.id==='listen') {
@@ -766,6 +787,7 @@
       syncSound(); save();
     } else if (id.endsWith('Vol')) {
       if (id==='ambientVol') playBed();
+      if (id==='keyVol') syncSound();
       paintControl(target); save();
     } else update();
   });
