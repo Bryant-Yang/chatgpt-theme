@@ -308,9 +308,10 @@ html[data-tide] #root [data-app-shell-main-pane]:has(:is([data-turn-transcript],
     var(--tide-reading) calc(var(--tide-center,50%) - var(--tide-half)), var(--tide-reading) calc(var(--tide-center,50%) + var(--tide-half)),
     transparent min(100% + 200px, var(--tide-center,50%) + var(--tide-half) + 220px)) !important;
 }
-/* The floating summary, queued prompts and edit recap share an elevated surface.
-   Keep native docked panels, inline rails and warning banners in their own layouts. */
-html[data-tide] :is([data-summary-panel-variant], [data-composer-rail-item].bg-surface-elevated-secondary) {
+/* New chat uses a separate action-bar fill for the device and folder controls.
+   Floating composers omit that fill. Leave their backing and warning bars alone. */
+html[data-tide] :is([data-summary-panel-variant], [data-composer-rail-item].bg-surface-elevated-secondary,
+  [data-composer-utility-rail].bg-background-composer-action-bar) {
   --color-text: var(--tide-ink);
   --color-text-secondary: var(--tide-soft);
   --color-text-tertiary: var(--tide-soft);
@@ -323,6 +324,7 @@ html[data-tide] :is([data-summary-panel-variant], [data-composer-rail-item].bg-s
   color: var(--tide-ink);
 }
 html[data-tide] :is([data-summary-panel-variant],[data-composer-rail-item]).bg-surface-elevated-secondary,
+html[data-tide] [data-composer-utility-rail].bg-background-composer-action-bar,
 html[data-tide] [class~="bg-surface-elevated-secondary/50"]:has(> [class~="group/turn-diff-header"]) {
   background: var(--tide-raised) !important;
   backdrop-filter: blur(var(--tide-blur)) saturate(125%);
@@ -372,10 +374,14 @@ html[data-tide] [data-composer-surface-variant]:not([data-composer-surface-varia
     0 14px 44px -10px var(--tide-shadow) !important;
   --color-background-composer-primary: var(--tide-accent) !important;
   --color-text-composer-primary: var(--tide-on) !important;
-  background: var(--composer-layout-surface-fill) !important;
-  backdrop-filter: var(--composer-layout-surface-backdrop-filter) !important;
-  box-shadow: var(--composer-layout-surface-shadow) !important;
-  transition: box-shadow .25s ease;
+  /* Home delegates the surface to the rounded body. Painting its square
+     layout root too would duplicate the fill, focus ring and activity glow. */
+  &:not(:has([data-composer-body][data-composer-layout])) {
+    background: var(--composer-layout-surface-fill) !important;
+    backdrop-filter: var(--composer-layout-surface-backdrop-filter) !important;
+    box-shadow: var(--composer-layout-surface-shadow) !important;
+    transition: box-shadow .25s ease;
+  }
 }
 html[data-tide] [data-composer-surface-variant]:focus-within {
   --tide-stroke: color-mix(in srgb, var(--tide-accent) 76%, transparent) !important;
@@ -407,13 +413,16 @@ html[data-tide] #root .zoom-adjusted-viewport:not(:has([data-app-shell-frame])) 
 @property --tide-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes tide-orbit { to { --tide-angle: 360deg; } }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-tide][data-tide-motion] [data-composer-surface-variant]:not([data-composer-surface-variant=inline],[data-composer-appearance=discussion]):has([data-composer-trailing-controls] button.size-token-button-composer.bg-neutral-solid:not(:disabled))::after {
-    content: ""; pointer-events: none; position: absolute; inset: 0;
-    border-radius: inherit; padding: 1.5px;
-    background: conic-gradient(from var(--tide-angle), transparent 0deg, var(--tide-accent) 74deg,
-      transparent 90deg 180deg, var(--tide-accent) 254deg, transparent 270deg);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-    animation: tide-orbit 3.8s linear infinite;
+  html[data-tide][data-tide-motion] [data-composer-surface-variant]:not([data-composer-surface-variant=inline],[data-composer-appearance=discussion]):has([data-composer-trailing-controls] button.size-token-button-composer.bg-neutral-solid:not(:disabled)) {
+    &:not(:has([data-composer-body][data-composer-layout]))::after,
+    & [data-composer-body][data-composer-layout]::after {
+      content: ""; pointer-events: none; position: absolute; inset: 0;
+      border-radius: inherit; padding: 1.5px;
+      background: conic-gradient(from var(--tide-angle), transparent 0deg, var(--tide-accent) 74deg,
+        transparent 90deg 180deg, var(--tide-accent) 254deg, transparent 270deg);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      animation: tide-orbit 3.8s linear infinite;
+    }
   }
 }

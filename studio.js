@@ -792,7 +792,12 @@
     } else if (working && e.key==='Escape') working.stopped=true;
   },{capture:true});
   let spotFrame;
-  const spotTargets = '#tide-workshop,[data-sidebar-cycle-item],[data-sidebar-destination],[data-app-action-sidebar-project-row],[data-app-action-sidebar-thread-row],[data-composer-surface-variant],[data-app-shell-titlebar] button';
+  const homeSurface = '[data-composer-body][data-composer-layout]';
+  const spotTargets = [
+    '#tide-workshop','[data-sidebar-cycle-item]','[data-sidebar-destination]',
+    '[data-app-action-sidebar-project-row]','[data-app-action-sidebar-thread-row]',
+    homeSurface,`[data-composer-surface-variant]:not(:has(${homeSurface}))`,'[data-app-shell-titlebar] button'
+  ].join(',');
   function clearSpot() {
     cancelAnimationFrame(spotFrame);
     spot.hidden=true;
