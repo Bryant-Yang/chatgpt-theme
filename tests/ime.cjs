@@ -93,8 +93,46 @@ async function test() {
     await compose('m');
     await commit('吗');
     await check('mute leaves visual feedback on',11,13);
+
+    // A chat editor handles Enter itself, so a successful send emits no input.
+    // Leave Shift+Enter to Chromium so the real line break also exercises deduplication.
+    await editor.evaluate(el => {
+      el.addEventListener('keydown',event => {
+        if (event.key!=='Enter' || event.shiftKey || event.isComposing || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        el.dataset.sent = String(Number(el.dataset.sent || 0)+1);
+      });
+    });
+    await editor.press('Enter');
+    await check('muted send',11,14);
+    const presets = ['thock','clicky','typewriter'];
+    for (const [index,preset] of presets.entries()) {
+      await page.locator('[data-sidebar-destination=audio]').click();
+      await page.evaluate(() => { counts.taps=counts.bursts=0; });
+      await page.locator('[data-key='+preset+']').click();
+      await page.waitForFunction(() => counts.taps===1);
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { counts.taps=0; });
+      await editor.press('Enter');
+      await check(preset+' send',1);
+      await editor.press('NumpadEnter');
+      await check(preset+' keypad send',2);
+      const before = await editor.innerText();
+      await editor.press('Shift+Enter');
+      await check(preset+' line break',3);
+      assert.ok((await editor.innerText()).split('\n').length > before.split('\n').length);
+      const sends = String(1 + (index+1)*2);
+      assert.equal(await editor.getAttribute('data-sent'),sends);
+      await compose('hui');
+      await cdp.send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Enter',windowsVirtualKeyCode:13});
+      await commit('回');
+      await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',windowsVirtualKeyCode:13});
+      await check(preset+' confirms an IME candidate once',5);
+      assert.equal(await editor.getAttribute('data-sent'),sends);
+    }
     assert.deepEqual(errors,[]);
-    console.log('PASS: IME updates, commits, Process keys, canvas sparks, Latin input, password exclusion, pending textarea and mute');
+    console.log('PASS: IME, sparks, Latin input, private fields, pending textarea, mute, send and line breaks in all key presets');
   } finally {
     await browser.close();
   }

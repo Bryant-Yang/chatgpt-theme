@@ -412,9 +412,10 @@
     const previous = imePhase.get(editor);
     imePhase.delete(editor);
     if (type==='keyup' || type==='blur') return;
-    // macOS can mark the first IME key as Process (229) before isComposing.
+    // Sending with Enter can consume the key without an input event. Pair it
+    // with any line break or IME commit through the same path as Process (229).
     if (type==='keydown' && (event.metaKey || event.ctrlKey || event.altKey ||
-        (!event.isComposing && event.keyCode!==229))) return;
+        (event.key!=='Enter' && !event.isComposing && event.keyCode!==229))) return;
     if (type==='input' && !edits.has(event.inputType)) return;
     if (type!=='input') imePhase.set(editor,{type,timeStamp});
     if (previous && timeStamp-previous.timeStamp<120 &&

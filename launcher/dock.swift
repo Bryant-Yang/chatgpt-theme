@@ -4,11 +4,12 @@ typealias Tile = [String:Any]
 let manager = FileManager.default
 #if DOCK_TEST
 let home = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let desktop = home.appendingPathComponent("Applications/ChatGPT.app", isDirectory:true)
 #else
 let home = manager.homeDirectoryForCurrentUser
+let desktop = URL(fileURLWithPath: "/Applications/ChatGPT.app", isDirectory: true)
 #endif
 let launcher = home.appendingPathComponent("Applications/ChatGPT 星潮.app", isDirectory: true)
-let desktop = URL(fileURLWithPath: "/Applications/ChatGPT.app", isDirectory: true)
 let support = home.appendingPathComponent("Library/Application Support/TideAtelier")
 let original = support.appendingPathComponent("OriginalDockTile.plist")
 let automatic = support.appendingPathComponent("AutomaticDockPin.plist")
@@ -53,11 +54,33 @@ func isDesktop(_ pid: pid_t) -> Bool {
 }
 #endif
 
+// The path identifies the pin, but an app update can leave its bookmark
+// pointing at a different bundle. Older path-only tiles need no bookmark.
+func isCurrentTarget(_ tile: Tile, _ app: URL) -> Bool {
+    guard pointsTo(tile,app) else { return false }
+    guard let stored = (tile["tile-data"] as? Tile)?["book"] else { return true }
+    var stale = false
+    guard let book = stored as? Data,
+          let resolved = try? URL(resolvingBookmarkData:book,options:[.withoutUI,.withoutMounting],
+                                  relativeTo:nil,bookmarkDataIsStale:&stale) else { return false }
+    return !stale && resolved.resolvingSymlinksInPath().path == app.resolvingSymlinksInPath().path
+}
+
+func refreshedBookmark(_ source: Tile, for app: URL) throws -> Tile {
+    guard var data = source["tile-data"] as? Tile, data["book"] != nil else { return source }
+    var tile = source
+    data["book"] = try app.bookmarkData(options:.suitableForBookmarkFile)
+    tile["tile-data"] = data
+    return tile
+}
+
 func nativeTile() throws -> Tile {
     let backup = try Data(contentsOf:original)
     guard let tile = try PropertyListSerialization.propertyList(from:backup,format:nil) as? Tile,
-          pointsTo(tile,desktop) else { fail("原版固定项备份不匹配，未修改 Dock。") }
-    return tile
+          pointsTo(tile,desktop) else {
+        fail("原版固定项备份不匹配，未修改 Dock。")
+    }
+    return try refreshedBookmark(tile,for:desktop)
 }
 
 func launcherTile(guid: Int) throws -> Tile {
@@ -89,29 +112,51 @@ struct DockPin: Codable {
     }
 }
 
+enum HandoffResult { case skipped, confirmed, needsRestore }
+
 @discardableResult
 @MainActor
-func handoff(_ pid: pid_t, entering: Bool) throws -> Bool {
-    guard manager.fileExists(atPath:automatic.path) else { return false }
+func handoff(_ pid: pid_t, entering: Bool) throws -> HandoffResult {
+    guard manager.fileExists(atPath:automatic.path) else { return .skipped }
     var pin = try PropertyListDecoder().decode(DockPin.self,from:Data(contentsOf:automatic))
-    guard entering ? isDesktop(pid) : (pin.pid == pid && !isDesktop(pid)) else { return false }
-    let before = apps()
-    guard let index = pin.index(in:before) else { return false }
-    var after = before
-    if entering {
-        if pointsTo(before[index],launcher) {
-            after[index] = try nativeTile()
-            after[index]["GUID"] = pin.guid
-        }
+    guard entering ? isDesktop(pid) : (pin.pid == pid && !isDesktop(pid)) else { return .skipped }
+    let target = entering ? desktop : launcher
+    var current = apps()
+    guard pin.index(in:current) != nil else { return .skipped }
+    // An interrupted verification must still leave the exiting session able
+    // to restore the launcher. Persist ownership before the first Dock write.
+    if entering && pin.pid != pid {
         pin.pid = pid
-    } else {
-        guard pointsTo(before[index],desktop) else { return false }
-        after[index] = try launcherTile(guid:pin.guid)
-        pin.pid = nil
+        try pin.save()
     }
+    // Dock can write its old tile back while relaunching. Rebuild at most once
+    // from the latest list, following drags but never a removal or new pin.
+    for _ in 0..<2 {
+        guard let index = pin.index(in:current), !isCurrentTarget(current[index],target),
+              isDesktop(pid) == entering else { break }
+        var next = current
+        if pointsTo(current[index],target) {
+            next[index] = try refreshedBookmark(current[index],for:target)
+        } else {
+            next[index] = try entering ? nativeTile() : launcherTile(guid:pin.guid)
+            next[index]["GUID"] = pin.guid
+        }
+        apply(next,replacing:current)
+        #if !DOCK_TEST
+        // Bound both reloads well below the controller's five-second timeout.
+        Thread.sleep(forTimeInterval:0.9)
+        #endif
+        current = apps()
+    }
+    let finalTile = pin.index(in:current).map { current[$0] }
+    if let finalTile, pointsTo(finalTile,desktop) {
+        // A failed bookmark repair still leaves a native pin to restore on exit.
+        return isCurrentTarget(finalTile,target) ? .confirmed : .needsRestore
+    }
+    pin.pid = nil
     try pin.save()
-    if !(after as NSArray).isEqual(to:before) { apply(after,replacing:before) }
-    return true
+    guard let finalTile, isCurrentTarget(finalTile,target) else { return .skipped }
+    return .confirmed
 }
 
 // Never restore an entire Dock snapshot. Keep edits, reordering and other pins intact.
@@ -176,9 +221,9 @@ func watch(_ pid: pid_t) throws {
     source.setRegistrationHandler { @Sendable in if kill(pid,0) != 0 { ended.signal() } }
     source.activate()
     defer { source.cancel() }
-    var switched = false
-    try locked { switched = try handoff(pid,entering:true) }
-    guard switched else { return }
+    var result = HandoffResult.skipped
+    try locked { result = try handoff(pid,entering:true) }
+    guard result != .skipped else { return }
     ended.wait()
     try locked { _ = try handoff(pid,entering:false) }
 }
