@@ -1,3 +1,10 @@
+// Advance from the target, not the actual paint time. After a missed interval
+// start a fresh cadence instead of trying to make up frames in a burst.
+function nextTideFrame(previousDeadline, now, interval) {
+  const next = previousDeadline + interval;
+  return previousDeadline && next > now + 1 ? next : now + interval;
+}
+
 // Keep atmospheric motion behind the app. The foreground only draws during short gestures.
 function createTideEffects({ sky, host, signal }) {
   const life = new AbortController();
@@ -6,7 +13,8 @@ function createTideEffects({ sky, host, signal }) {
   const composer = '[data-composer-surface-variant],[data-codex-composer-root],[data-chatgpt-composer],[data-composer-input],[data-codex-composer],textarea[data-pending-input-initialized=true]';
   const workspace = '[data-app-shell-frame],[data-app-shell-main-pane],[data-sidebar-navigation-root],[data-app-navigation-rail],' + composer;
   const privateUI = 'dialog,[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[aria-modal=true],input[type=password],input[type=email],[autocomplete=current-password],[autocomplete=new-password],[autocomplete=one-time-code],iframe,video';
-  let config = {}, w, h, timer, raf, prev = 0, speed = 0, lastGesture = 0;
+  let config = {}, w, h, timer, raf, prev = 0, speed = 0;
+  let ambientDue = 0, gestureDue = 0, gestureInterval = 0;
   let pointer = null, dirty = false;
   const trail = [], ripples = [], sparks = [];
   const dust = Array.from({length: 100}, () => ({
@@ -194,25 +202,32 @@ function createTideEffects({ sky, host, signal }) {
   function draw(now) {
     raf = 0;
     if (!awake()) return;
+    const focused = document.hasFocus();
     const quick = trail.length || sparks.length || ripples.length || pointer && now-pointer.time<100;
-    const ambientInterval = 1000/(config.eco ? (document.hasFocus() ? 18 : 8) : 26);
-    const gestureInterval = quick ? 1000/(config.eco ? 32 : 60) : ambientInterval;
-    if (config.particles && (!prev || now-prev>=ambientInterval-2)) {
+    const ambientInterval = 1000/(focused ? (config.eco ? 15 : 30) : 8);
+    const interval = quick && focused ? 1000/(config.eco ? 30 : 60) : ambientInterval;
+    if (config.particles && now >= ambientDue-1) {
       speed += prev ? Math.min(now-prev,180)/1000 : 0;
       prev=now;
+      ambientDue = nextTideFrame(ambientDue,now,ambientInterval);
       atmosphere(speed);
     }
-    if (dirty && (!lastGesture || now-lastGesture>=gestureInterval-2)) {
-      lastGesture = now;
+    // A new gesture should not wait for a slowly fading halo's next tick.
+    if (interval < gestureInterval) gestureDue = 0;
+    gestureInterval = interval;
+    if (dirty && now >= gestureDue-1) {
       gestures(now);
+      gestureDue = dirty ? nextTideFrame(gestureDue,now,interval) : 0;
     }
-    const next = Math.min(config.particles ? prev+ambientInterval : Infinity,
-      dirty ? lastGesture+gestureInterval : Infinity);
-    if (Number.isFinite(next)) timer=setTimeout(schedule,Math.max(0,next-now-7));
+    const next = Math.min(config.particles ? ambientDue : Infinity,dirty ? gestureDue : Infinity);
+    if (!Number.isFinite(next)) return;
+    const wait = next - performance.now();
+    if (wait <= 17) schedule();
+    else timer=setTimeout(schedule,wait-6);
   }
   function clearGestures() {
     dirty=false;
-    lastGesture=0;
+    gestureDue=0;
     pointer=null;
     trail.length=ripples.length=sparks.length=0;
     front.clearRect(0,0,w,h);
@@ -220,7 +235,7 @@ function createTideEffects({ sky, host, signal }) {
   function reset() {
     clearTimeout(timer);
     cancelAnimationFrame(raf);
-    raf=prev=0;
+    raf=prev=ambientDue=0;
     clearGestures();
     back.clearRect(0,0,w,h);
     if (config.particles && awake()) schedule();
@@ -288,6 +303,10 @@ function createTideEffects({ sky, host, signal }) {
   window.addEventListener('pointermove',move,events);
   window.addEventListener('pointerdown',touch,events);
   window.addEventListener('resize',resize,events);
+  window.addEventListener('focus',()=>{
+    ambientDue=gestureDue=0;
+    if (config.particles || dirty) schedule();
+  },{signal:life.signal});
   document.addEventListener('visibilitychange',reset,events);
   signal.addEventListener('abort',destroy,{once:true,signal:life.signal});
   if (signal.aborted) destroy();

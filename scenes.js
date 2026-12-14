@@ -1,4 +1,16 @@
 // WGSL scenes from Warm Atelier (MIT, see LICENSE.warm-atelier).
+  // Keep the frame budget and the three shaders on the same animation clock.
+  const tideMeteor = {period:5.4, fraction:0.28, tidalRate:0.55, tidalOffset:1.8};
+  function tideMeteorActive(scene, time) {
+    const {period, fraction, tidalRate, tidalOffset} = tideMeteor;
+    let phase;
+    if (scene==='tidal') phase = (time*tidalRate+tidalOffset)%period;
+    else if (scene==='cosmic') phase = time%(period/2);
+    else if (scene==='dune') phase = time%period;
+    else return false;
+    return phase <= period*fraction;
+  }
+
   const WGSL_COMMON = /* wgsl */ `
     struct Uniforms {
       resolution: vec2f,
@@ -82,13 +94,13 @@
       return clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
     }
 
-    // 周期划空流星（用于宇宙星空 / 沙丘星夜专属特效）
+    // 周期划空流星（用于星潮 / 宇宙星空 / 沙丘星夜专属特效）
     fn shootingStar(uv: vec2f, aspect: f32, t: f32, seed: f32) -> f32 {
-      let period = 5.4;
+      let period = ${tideMeteor.period};
       let cycle = floor(t / period);
       let phase = fract(t / period);
-      if (phase > 0.28) { return 0.0; }
-      let prog = phase / 0.28;
+      if (phase > ${tideMeteor.fraction}) { return 0.0; }
+      let prog = phase / ${tideMeteor.fraction};
       let sx = 0.2 + hash11(cycle * 13.7 + seed) * 0.72;
       let sy = 0.56 + hash11(cycle * 29.1 + seed) * 0.34;
       let dir = normalize(vec2f(-0.82, -0.44));
@@ -299,7 +311,7 @@
       col += starLayer(p + m * 0.95 + vec2f(t * 0.01 + 23.1, t * 0.0025 + 19.4), 5.8, t * 1.25, 1.0) * 1.05;
       if (u.fxFlag > 0.5) {
         let m1 = shootingStar(in.uv, aspect, t, 1.3);
-        let m2 = shootingStar(in.uv, aspect, t + 2.7, 7.9);
+        let m2 = shootingStar(in.uv, aspect, t + ${tideMeteor.period/2}, 7.9);
         col += vec3f(0.78, 0.9, 1.0) * (m1 + m2 * 0.75) * 1.15;
       }
       col *= 1.0 - smoothstep(0.55, 1.55, radial) * 0.35;

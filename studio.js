@@ -13,7 +13,7 @@
   const clearSurface = {shade:0, mainBlur:0, sidebar:0, blur:0};
   const defaults = {
     scene:'tidal', ...clearSurface, widthMode:'smart', width:992, comfort:true, tone:'auto',
-    wave:24, daylight:74, drift:true, eco:true, paused:false, lightning:false, details:{},
+    wave:24, daylight:74, drift:true, eco:false, paused:false, lightning:false, details:{},
     spotlight:true, pulse:true, halo:true, stars:true, sparks:true, particles:true, trail:false, ripple:true,
     sound:'sea', ambientVol:25, keyboard:'off', keyVol:40, bellVol:38, replyChime:false, timerChime:false
   };
@@ -248,7 +248,7 @@
   document.body.append(sky,host);
 
   let device, ctx, format, buffer, frame, timer, minute;
-  let current = null, pending = 0, lastDraw = 0, lastMove = 0, clock = 7.8;
+  let current = null, pending = 0, lastDraw = 0, deadline = 0, clock = 7.8;
   let mx = .5, my = .5, tx = .5, ty = .5;
   const cache = new Map();
   const uniform = new Float32Array(12);
@@ -479,7 +479,7 @@
   function cancel() {
     clearTimeout(timer);
     cancelAnimationFrame(frame);
-    lastDraw = 0;
+    frame = lastDraw = deadline = 0;
   }
   function fallback() {
     cancel();
@@ -487,25 +487,33 @@
     canvas.hidden = true;
     transport('still');
   }
-  // The idle timer limits both GPU submissions and renderer wakeups.
+  function requestDraw() {
+    if (!frame && current && !signal.aborted && !document.hidden) frame = requestAnimationFrame(draw);
+  }
+  // Reading, typing and scrolling are all foreground use, even with a still mouse.
+  function wake() {
+    clearTimeout(timer);
+    deadline = 0;
+    requestDraw();
+  }
   function draw(now) {
+    frame = 0;
     if (!current || signal.aborted || document.hidden) return;
     const still = calm();
-    const idle = !document.hasFocus() || now - lastMove > 18000;
-    const fps = state.eco ? (idle ? 8 : 24) : (idle ? 15 : 45);
-    const dt = lastDraw ? now-lastDraw : 0;
-    if (!still && lastDraw && dt < 1000/fps-2) {
-      timer = setTimeout(() => { frame = requestAnimationFrame(draw); }, Math.max(0,1000/fps-dt-9));
-      return;
-    }
-    lastDraw = now;
+    if (!still && now < deadline-1) return requestDraw();
     if (!still) {
-      clock += Math.min(dt,180)/1000;
-      mx += (tx-mx)*.075; my += (ty-my)*.075;
+      const dt = lastDraw ? Math.min(now-lastDraw,180)/1000 : 0;
+      clock += dt;
+      // Match the former feel at 30 Hz instead of speeding up with the display.
+      const follow = 1 - Math.pow(.925,dt*30);
+      mx += (tx-mx)*follow; my += (ty-my)*follow;
+      aiGlow += (Number(Boolean(working && state.pulse && !zen))-aiGlow)*(1-Math.pow(.92,dt*30));
+    } else {
+      aiGlow = 0;
     }
-    const day = timeOfDay();
+    lastDraw = still ? 0 : now;
+    const day = state.scene==='circadian' ? timeOfDay() : 0;
     const effects = Number(detailEnabled());
-    aiGlow += (Number(Boolean(working && state.pulse && !zen && !still))-aiGlow)*.08;
     uniform.set([canvas.width,canvas.height,mx,my,clock,effects,aiGlow,day,state.wave/100,state.daylight/100,state.lightning ? .35 : 0,0]);
     try {
       device.queue.writeBuffer(buffer,0,uniform);
@@ -517,19 +525,28 @@
       pass.draw(3);
       pass.end();
       device.queue.submit([encoder.finish()]);
-      canvas.hidden = false;
+      if (canvas.hidden) canvas.hidden = false;
     } catch { fallback(); return; }
-    if (!still) timer = setTimeout(() => { frame = requestAnimationFrame(draw); }, 1000/fps-10);
+    if (still) return;
+    const focused = document.hasFocus();
+    let fps = state.eco ? 30 : 60;
+    if (!focused) fps = state.eco ? 8 : 15;
+    else if (state.eco && effects &&
+        (tideMeteorActive(state.scene,clock) || tideMeteorActive(state.scene,clock+1/30))) fps = 60;
+    deadline = nextTideFrame(deadline,now,1000/fps);
+    // Give slow modes one display interval of headroom without polling every refresh.
+    const wait = deadline-performance.now();
+    if (wait <= 20) requestDraw();
+    else timer = setTimeout(requestDraw,wait-16);
   }
   function refresh() {
-    cancel();
-    if (!current || document.hidden) return;
+    if (!current || document.hidden) return cancel();
     const heavy = state.scene === 'opensea';
     const cap = state.eco ? (heavy ? 780000 : 1920000) : (heavy ? 1650000 : 3600000);
     const ratio = Math.min(devicePixelRatio, Math.sqrt(cap / (innerWidth * innerHeight)), device.limits.maxTextureDimension2D/Math.max(innerWidth,innerHeight));
     const w = Math.max(1,Math.round(innerWidth*ratio)), h = Math.max(1,Math.round(innerHeight*ratio));
     if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }
-    frame = requestAnimationFrame(draw);
+    wake();
   }
   async function compile(id) {
     const module = device.createShaderModule({code:SHADER_MAP[id]});
@@ -833,7 +850,7 @@
       e.preventDefault(); e.stopPropagation(); display(panel.hidden);
     } else if (working && e.key==='Escape') working.stopped=true;
   },{capture:true});
-  let spotFrame;
+  let spotFrame = 0, spotEvent;
   const homeSurface = '[data-composer-body][data-composer-layout]';
   const spotTargets = [
     '#tide-workshop','[data-sidebar-cycle-item]','[data-sidebar-destination]',
@@ -842,31 +859,37 @@
   ].join(',');
   function clearSpot() {
     cancelAnimationFrame(spotFrame);
-    spot.hidden=true;
+    spotFrame = 0;
+    spotEvent = null;
+    if (!spot.hidden) spot.hidden=true;
+  }
+  function drawSpot() {
+    const e = spotEvent;
+    spotFrame = 0;
+    spotEvent = null;
+    const target = e.target.closest?.(spotTargets);
+    if (!target?.isConnected || zen || calm() || !state.spotlight || target.closest(exclude)) return clearSpot();
+    const r=target.getBoundingClientRect();
+    const radius=getComputedStyle(target).borderRadius;
+    const style = spot.style;
+    style.width=r.width+'px'; style.height=r.height+'px';
+    style.transform='translate('+r.x+'px,'+r.y+'px)';
+    style.borderRadius=radius;
+    style.setProperty('--x',e.clientX-r.left+'px');
+    style.setProperty('--y',e.clientY-r.top+'px');
+    if (spot.hidden) spot.hidden=false;
   }
   listen(window,'pointermove',e => {
-    lastMove = performance.now();
     if (zen || calm()) return;
     if (state.drift) { tx = e.clientX/innerWidth; ty = 1-e.clientY/innerHeight; }
     if (!state.spotlight || e.pointerType==='touch') return;
-    const target = e.target.closest?.(spotTargets);
-    if (!target || target.closest(exclude)) return clearSpot();
-    cancelAnimationFrame(spotFrame);
-    spotFrame = requestAnimationFrame(()=>{
-      if (zen || calm() || !state.spotlight || !target.isConnected) return clearSpot();
-      const r=target.getBoundingClientRect();
-      const style = spot.style;
-      style.width=r.width+'px'; style.height=r.height+'px';
-      style.transform='translate('+r.x+'px,'+r.y+'px)';
-      style.borderRadius=getComputedStyle(target).borderRadius;
-      style.setProperty('--x',e.clientX-r.left+'px');
-      style.setProperty('--y',e.clientY-r.top+'px');
-      spot.hidden=false;
-    });
+    spotEvent = e;
+    if (!spotFrame) spotFrame = requestAnimationFrame(drawSpot);
   },{passive:true});
   listen(document,'scroll',clearSpot,{capture:true,passive:true});
   listen(document,'pointerleave',clearSpot);
   listen(window,'blur',clearSpot);
+  listen(window,'focus',() => { if (!calm()) wake(); });
   listen(window,'resize',clearSpot);
   listen(window,'resize',refresh);
   listen(document,'visibilitychange',refresh);

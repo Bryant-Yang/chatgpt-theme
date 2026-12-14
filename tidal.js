@@ -76,7 +76,10 @@ SHADER_MAP.tidal = WGSL_COMMON + /* wgsl */ `
     if (!water) {
       let st = p + (u.mouse-0.5)*0.006;
       sky += (stars(st*34.,18.) + stars(st*88.,73.)*0.74 + stars(st*164.,21.)*mist) * smoothstep(0.015,0.27,altitude);
-      sky += u.fxFlag*ice*shootingStar(vec2f(0.66+p.x*0.6,p.y+0.21),1.65,u.time*0.55+1.8,3.7)*0.75;
+      if (u.fxFlag > 0.5) {
+        let starTime = u.time*${tideMeteor.tidalRate}+${tideMeteor.tidalOffset};
+        sky += ice*shootingStar(vec2f(0.66+p.x*0.6,p.y+0.21),1.65,starTime,3.7)*0.75;
+      }
     }
     let pos = (p - vec2f(0.0,0.449)) / radius;
     sky = planet(sky, pos, px / radius);
@@ -112,13 +115,16 @@ SHADER_MAP.tidal = WGSL_COMMON + /* wgsl */ `
       ray = vec2f(p.x + (chop-0.5)*amp*0.52, max(0.0, depth*1.32 + swell*amp*1.82));
     }
     var color = skyAt(ray, px, radius, depth > 0.);
-    for (var i=0; i<3; i++) {
-      let k = f32(i);
-      let x = ray.x + 0.34*k;
-      let ridge = fbm(vec2f(x*(5.4-k), 9.4*k+1.2));
-      let height = (0.14-0.024*k)*max(0.0,(ridge-0.23))*smoothstep(0.028,0.32+0.17*k,abs(ray.x+0.068));
-      let rock = mix(vec3f(0.18,0.32,0.42),vec3f(0.019,0.07,0.13),0.42*k) + sand*exp(-abs(ray.x+0.068)*4.)*0.23;
-      color = mix(color,rock,1.-smoothstep(height-px,height+px,ray.y));
+    // fbm < 1, so no ridge reaches 0.14 * (1 - 0.23). Include reflected rays.
+    if (ray.y < 0.11 + px) {
+      for (var i=0; i<3; i++) {
+        let k = f32(i);
+        let x = ray.x + 0.34*k;
+        let ridge = fbm(vec2f(x*(5.4-k), 9.4*k+1.2));
+        let height = (0.14-0.024*k)*max(0.0,(ridge-0.23))*smoothstep(0.028,0.32+0.17*k,abs(ray.x+0.068));
+        let rock = mix(vec3f(0.18,0.32,0.42),vec3f(0.019,0.07,0.13),0.42*k) + sand*exp(-abs(ray.x+0.068)*4.)*0.23;
+        color = mix(color,rock,1.-smoothstep(height-px,height+px,ray.y));
+      }
     }
     if (depth > 0.) {
       let path = exp(-abs(ray.x+0.068)/(0.043+depth*0.44));
