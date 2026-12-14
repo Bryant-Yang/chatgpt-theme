@@ -10,15 +10,16 @@
     matcha: '禅意抹茶', sunlit: '午后窗影', circadian: '真实昼夜',
     synthwave: '蒸汽波', chrome: '液态金属', ember: '火山余烬'
   };
+  const clearSurface = {shade:0, mainBlur:0, sidebar:0, blur:0};
   const defaults = {
-    scene:'tidal', shade:17, blur:14, sidebar:64, mainBlur:0, widthMode:'smart', width:992, comfort:true, tone:'auto',
+    scene:'tidal', ...clearSurface, widthMode:'smart', width:992, comfort:true, tone:'auto',
     wave:24, daylight:74, drift:true, eco:true, paused:false, lightning:false, details:{},
     spotlight:true, pulse:true, halo:true, stars:true, sparks:true, particles:true, trail:false, ripple:true,
     sound:'sea', ambientVol:25, keyboard:'off', keyVol:40, bellVol:38, replyChime:false, timerChime:false
   };
   const key = 'tide-atelier-v1';
   const state = { ...defaults, details:{} };
-  const bounds = { blur:[0,30], mainBlur:[0,16], sidebar:[25,96], shade:[0,90] };
+  const bounds = { blur:[0,30], mainBlur:[0,16], sidebar:[0,96], shade:[0,90] };
   function restore() {
     try {
       const saved = JSON.parse(localStorage.getItem(key));
@@ -36,6 +37,10 @@
         }
         if (typeof v === 'boolean' && typeof saved[k] === 'boolean') state[k] = saved[k];
       }
+      // Older saves include every default. Only migrate the complete old preset.
+      if (saved.visualVersion == null && saved.shade===17 && saved.mainBlur===0 && saved.sidebar===64 && saved.blur===14) {
+        Object.assign(state,clearSurface);
+      }
       for (const [name,choices] of Object.entries({scene:scenes,keyboard:keys,tone:accents,sound:ambience})) {
         if (typeof saved[name] === 'string' && Object.hasOwn(choices,saved[name])) state[name] = saved[name];
       }
@@ -45,7 +50,7 @@
     } catch { /* Private preview with storage disabled. */ }
   }
   function save() {
-    try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+    try { localStorage.setItem(key, JSON.stringify({...state,visualVersion:2})); } catch {}
   }
 
   const html = document.documentElement;
@@ -53,6 +58,7 @@
   const { signal } = life;
   const listen = (el, event, fn, options) => el.addEventListener(event, fn, { signal, ...options });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const opaque = matchMedia('(prefers-reduced-transparency: reduce)');
   const calm = () => state.paused || reduced.matches || html.dataset.reducedMotion === 'true';
   const timeOfDay = () => {
     const d = new Date();
@@ -143,11 +149,15 @@
         <div id="colors">${Object.entries(accents).map(([id,name])=>`
           <button type="button" data-tone="${id}" aria-label="${name}" title="${name}">${id==='auto'?name:check}</button>`).join('')}
         </div>
-        <h3>通透度</h3>
+        <div class="section-title"><h3>背景</h3>
+          <button type="button" id="clear-surface" title="仅将背景和界面材质的四项设置归零">一键通透</button>
+        </div>
         ${slider('shade','背景遮罩',90)}
         ${slider('mainBlur','背景模糊',16)}
-        ${slider('sidebar','侧栏底色',96,25)}
+        <h3>界面材质</h3>
+        ${slider('sidebar','侧栏不透明度',96)}
         ${slider('blur','玻璃模糊',30)}
+        <small id="glass-info">玻璃模糊作用于侧栏、输入框和消息气泡等。</small>
         <div class="section-title"><h3>阅读</h3>
           <small id="width-info"></small>
         </div>
@@ -278,13 +288,21 @@
       id==='opensea' && state.daylight<38 ? '#ffb296' : SCENE_COLORS[id][0];
     lastAccent = state.tone==='auto' ? sceneAccent : tones[state.tone][Number(light)];
     const dense = ['chrome','prism','blackhole','biolum','ember'].includes(id);
-    const veil = Math.min(.95, state.shade/100 + (dense ? .19 : light ? .13 : 0));
+    const sceneShade = Math.min(95,state.shade + (dense ? 19 : light ? 13 : 0));
+    const veil = opaque.matches ? 85 : zen ? Math.max(32,sceneShade) : sceneShade;
+    const reason = opaque.matches ? '减少透明度' : veil > sceneShade ? '禅模式' : '场景补偿后';
+    const shadeText = state.shade+'%' + (veil===state.shade ? '' : ' · '+reason+' '+veil+'%');
+    $('[data-option=shade] output').textContent = shadeText;
+    $('[data-setting=shade]').setAttribute('aria-valuetext',shadeText);
+    $('#clear-surface').disabled = Object.keys(clearSurface).every(k => state[k]===0);
     html.dataset.tide = light ? 'light' : 'dark';
     const custom = state.widthMode === 'custom';
     html.toggleAttribute('data-tide-wide',custom);
     vars.textContent = `html[data-tide] {
-      --tide-accent:${lastAccent}; --tide-blur:${state.blur}px; --tide-sidebar:${state.sidebar}%;
-      --tide-veil:${veil}; --tide-read:${state.comfort ? (light ? 54 : 62) : 25}%;
+      --tide-accent:${lastAccent}; --tide-sidebar:${state.sidebar}%;
+      --tide-blur:${state.blur ? 'blur('+state.blur+'px)' : 'none'};
+      --tide-glass-filter:${state.blur ? 'var(--tide-blur) saturate(128%)' : 'none'};
+      --tide-veil:${veil/100}; --tide-read:${state.comfort ? (light ? 54 : 62) : 25}%;
       ${custom ? '--tide-width:'+(state.width===1400?'100%':state.width+'px')+';' : ''}
     }`;
     sky.style.filter = state.mainBlur ? 'blur('+state.mainBlur+'px)' : '';
@@ -455,7 +473,7 @@
     onZen:enabled=>{
       zen=enabled;
       if (zen) mx=my=tx=ty=.5;
-      if (lastAccent) syncMotion();
+      if (lastAccent) palette();
     }
   });
   function cancel() {
@@ -749,8 +767,9 @@
     else if (b.id==='open' || b.id==='close') display(panel.hidden);
     else if (b.id==='clock-badge') { openTab('focus'); display(true); }
     else if (b.dataset.widthMode) { state.widthMode=b.dataset.widthMode; update(); }
+    else if (b.id==='clear-surface') { Object.assign(state,clearSurface); update(); }
     else if (b.id==='reset') {
-      for (const k of ['shade','blur','mainBlur','sidebar','widthMode','width','tone','comfort']) state[k]=defaults[k];
+      for (const k of [...Object.keys(clearSurface),'widthMode','width','tone','comfort']) state[k]=defaults[k];
       update();
     } else if (b.id==='pause') { state.paused = !state.paused; update(); }
     else if (id) { select(id); save(); }
@@ -853,6 +872,7 @@
   listen(document,'visibilitychange',refresh);
   const setMotion = () => { transport(host.dataset.render); syncMotion(); refresh(); };
   listen(reduced,'change',setMotion);
+  listen(opaque,'change',palette);
   const observer = new MutationObserver(setMotion);
   observer.observe(html,{attributes:true,attributeFilter:['data-reduced-motion']});
   minute = setInterval(() => {

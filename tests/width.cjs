@@ -102,7 +102,7 @@ async function test() {
     await tune();
     await page.locator('#reset').click();
     await check('smart',922,160);
-    assert.equal((await saved()).shade,17);
+    assert.equal((await saved()).shade,0);
     await reload();
     await check('smart',1040,240);
     await page.evaluate(() => window.__tideAtelier.destroy());

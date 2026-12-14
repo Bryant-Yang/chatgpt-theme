@@ -104,19 +104,18 @@ html[data-tide] :is(aside.app-shell-left-panel,aside[data-app-shell-left-panel-a
   --wallpaper-sidebar-text: var(--tide-ink);
   --wallpaper-rail-icon-color: var(--tide-soft);
   --tide-frost:color-mix(in srgb,var(--tide-base) var(--tide-sidebar),transparent);
-  background: radial-gradient(ellipse 115% 38% at 12% 0%,var(--tide-tint),transparent),
-    linear-gradient(163deg,transparent 55%,var(--tide-tint) 135%), var(--tide-frost) !important;
-  backdrop-filter: blur(var(--tide-blur)) saturate(128%);
+  background: var(--tide-frost) !important;
+  backdrop-filter: var(--tide-glass-filter);
   box-shadow: inset -1px 0 var(--tide-line);
   color:var(--tide-ink);
   transition:opacity .2s ease;
 }
 html[data-tide] aside[data-app-shell-floating-left-panel] { --tide-sidebar:94%; }
 html[data-tide] [data-app-navigation-rail] {
-  --tide-frost:color-mix(in srgb,var(--tide-base) min(97%, var(--tide-sidebar) + 14%),transparent);
   --color-text-secondary-ghost:var(--tide-soft);
 }
 html[data-tide] [data-sidebar-navigation-root] {
+  text-shadow:0 1px 3px var(--tide-base);
   --color-text-secondary-ghost:var(--tide-soft);
   --color-background-secondary-ghost-hover:var(--tide-tint);
   --color-background-secondary-ghost-active:var(--tide-tint);
@@ -216,7 +215,7 @@ html[data-tide] #tide-workshop:is(:hover,[aria-expanded=true]) {
 html[data-tide] [data-sidebar-sticky-heading] {
   color:var(--tide-quiet);
   background:linear-gradient(90deg,var(--tide-tint),transparent) !important;
-  backdrop-filter:blur(var(--tide-blur));
+  backdrop-filter:var(--tide-blur);
 }
 html[data-tide] [data-app-action-sidebar-section-toggle] { color:var(--tide-quiet); font-weight:550; }
 html[data-tide] :is([data-app-action-sidebar-project-row],[data-sidebar-project-mode]) {
@@ -296,17 +295,18 @@ html[data-tide-zen] [data-app-shell-frame]:not([data-app-shell-responsive-sideba
 }
 }
 html[data-tide-zen] [data-app-shell-main-pane] { --tide-read:76%; }
-html[data-tide-zen] #tide-sky::after { opacity:max(.32,var(--tide-veil)); }
 @media (prefers-reduced-motion: reduce) {
   html[data-tide] :is(aside.app-shell-left-panel,[data-app-navigation-rail],[data-sidebar-cycle-item],[data-sidebar-destination]) { transition:none; }
 }
 /* Shade the reading column without tinting the margins on a wide monitor. */
 html[data-tide] #root [data-app-shell-main-pane]:has(:is([data-turn-transcript],[data-chatgpt-conversation-turn],[data-user-message-bubble]:not([hidden] *))) {
   --tide-half:min(50%, calc(var(--tide-width, var(--thread-content-max-width, 48rem)) / 2));
+  --tide-left:max(16px, var(--tide-center,50%) - var(--tide-half));
+  --tide-right:min(100% - 16px, var(--tide-center,50%) + var(--tide-half));
   --tide-reading: color-mix(in srgb, var(--tide-base) var(--tide-read), transparent);
-  background: linear-gradient(90deg, transparent max(-200px, var(--tide-center,50%) - var(--tide-half) - 220px),
-    var(--tide-reading) calc(var(--tide-center,50%) - var(--tide-half)), var(--tide-reading) calc(var(--tide-center,50%) + var(--tide-half)),
-    transparent min(100% + 200px, var(--tide-center,50%) + var(--tide-half) + 220px)) !important;
+  background: linear-gradient(90deg, transparent max(0px, var(--tide-left) - 220px),
+    var(--tide-reading) var(--tide-left), var(--tide-reading) var(--tide-right),
+    transparent min(100%, var(--tide-right) + 220px)) !important;
 }
 /* New chat uses a separate action-bar fill for the device and folder controls.
    Floating composers omit that fill. Leave their backing and warning bars alone. */
@@ -327,7 +327,7 @@ html[data-tide] :is([data-summary-panel-variant],[data-composer-rail-item]).bg-s
 html[data-tide] [data-composer-utility-rail].bg-background-composer-action-bar,
 html[data-tide] [class~="bg-surface-elevated-secondary/50"]:has(> [class~="group/turn-diff-header"]) {
   background: var(--tide-raised) !important;
-  backdrop-filter: blur(var(--tide-blur)) saturate(125%);
+  backdrop-filter: var(--tide-glass-filter);
 }
 html[data-tide] [data-summary-panel-variant].bg-surface-elevated-secondary {
   box-shadow: inset 0 0 0 1px var(--tide-line), 0 12px 36px -10px var(--tide-shadow) !important;
@@ -338,7 +338,7 @@ html[data-tide] [data-user-message-bubble] {
   --color-background-user-message: var(--tide-bubble) !important;
   color: var(--tide-ink) !important; background: var(--tide-bubble) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tide-accent) 24%, transparent), 0 5px 20px var(--tide-shadow);
-  backdrop-filter: blur(var(--tide-blur));
+  backdrop-filter: var(--tide-blur);
 }
 html[data-tide] [data-user-message-bubble] :is([data-markdown-text-tone="user-message"],.text-user-message) {
   color: var(--tide-ink) !important;
@@ -369,7 +369,7 @@ html[data-tide] [data-composer-surface-variant]:not([data-composer-surface-varia
   --tide-stroke: color-mix(in srgb, var(--tide-accent) 33%, var(--tide-line));
   --composer-layout-surface-fill: var(--tide-glass) !important;
   --composer-layout-surface-background: var(--tide-glass) !important;
-  --composer-layout-surface-backdrop-filter: blur(var(--tide-blur)) saturate(130%) !important;
+  --composer-layout-surface-backdrop-filter: var(--tide-glass-filter) !important;
   --composer-layout-surface-shadow: inset 0 0 0 1px var(--tide-stroke), inset 0 1px #ffffff1a,
     0 14px 44px -10px var(--tide-shadow) !important;
   --color-background-composer-primary: var(--tide-accent) !important;
@@ -405,8 +405,7 @@ html[data-tide] #root .zoom-adjusted-viewport:not(:has([data-app-shell-frame])) 
 }
 @media (prefers-reduced-transparency: reduce) {
   html[data-tide] { --tide-pane: var(--tide-base); --tide-glass: var(--tide-panel); --tide-bubble: var(--tide-panel); --tide-raised:var(--tide-panel); }
-  html[data-tide] :is(aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],[data-app-navigation-rail]) { --tide-frost:var(--tide-base); }
-  html[data-tide] #tide-sky::after { opacity: .85; }
+  html[data-tide] :is(aside.app-shell-left-panel,aside[data-app-shell-left-panel-appearance],aside[data-app-shell-floating-left-panel],[data-app-navigation-rail]) { --tide-frost:var(--tide-base); }
 }
 
 /* Use the native stop control as the activity signal, never read the prompt. */
