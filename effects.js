@@ -6,7 +6,7 @@ function nextTideFrame(previousDeadline, now, interval) {
 }
 
 // Keep atmospheric motion behind the app. The foreground only draws during short gestures.
-function createTideEffects({ sky, host, signal }) {
+function createTideEffects({ sky, host, signal, dropWater }) {
   const life = new AbortController();
   const events = { signal: life.signal, passive: true, capture: true };
   const circle = Math.PI * 2;
@@ -241,11 +241,14 @@ function createTideEffects({ sky, host, signal }) {
     if (config.particles && awake()) schedule();
   }
   function move(e) {
-    if (!awake() || !(config.halo || config.stars || config.trail) || !e.isPrimary) return;
+    const pointerFx = config.halo || config.stars || config.trail;
+    if (!awake() || !(pointerFx || config.water) || !e.isPrimary) return;
     if (!eligible(e.target) || e.pointerType==='touch') {
       if (dirty) clearGestures();
       return;
     }
+    if (config.water) dropWater(e.clientX/w,1-e.clientY/h,.14);
+    if (!pointerFx) return;
     const point={x:e.clientX,y:e.clientY,time:performance.now()};
     if (config.halo||config.stars) pointer=point;
     if (config.trail) {
@@ -256,11 +259,13 @@ function createTideEffects({ sky, host, signal }) {
     schedule();
   }
   function touch(e) {
-    if (!awake() || !config.ripple || e.button!==0 || !e.isPrimary) return;
+    if (!awake() || !(config.ripple || config.water) || e.button!==0 || !e.isPrimary) return;
     if (!eligible(e.target)) {
       if (dirty) clearGestures();
       return;
     }
+    if (config.water) dropWater(e.clientX/w,1-e.clientY/h,.52);
+    if (!config.ripple) return;
     if (ripples.length>=4) ripples.shift();
     ripples.push({x:e.clientX,y:e.clientY,time:performance.now()});
     dirty=true;

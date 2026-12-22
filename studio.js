@@ -13,12 +13,13 @@
   const clearSurface = {shade:0, mainBlur:0, sidebar:0, blur:0};
   const defaults = {
     scene:'tidal', ...clearSurface, widthMode:'smart', width:992, comfort:true, tone:'auto',
-    wave:24, daylight:74, drift:true, eco:false, paused:false, lightning:false, details:{},
+    wave:24, tidalWater:true, tidalRipple:true, oceanPreset:'northsea', oceanCfg:{},
+    oceanParticles:false, oceanStars:false, drift:true, eco:false, paused:false, details:{},
     spotlight:true, pulse:true, halo:true, stars:true, sparks:true, particles:true, trail:false, ripple:true,
     sound:'sea', ambientVol:25, keyboard:'off', keyVol:40, bellVol:38, replyChime:false, timerChime:false
   };
   const key = 'tide-atelier-v1';
-  const state = { ...defaults, details:{} };
+  const state = { ...defaults, details:{}, oceanCfg:{} };
   const bounds = { blur:[0,30], mainBlur:[0,16], sidebar:[0,96], shade:[0,90] };
   function restore() {
     try {
@@ -46,6 +47,16 @@
       }
       for (const id of Object.keys(scenes)) {
         if (typeof saved.details?.[id] === 'boolean') state.details[id] = saved.details[id];
+      }
+      if (saved.oceanPreset != null) {
+        state.oceanPreset = saved.oceanPreset;
+        state.oceanCfg = saved.oceanCfg;
+      } else {
+        // Older versions shared one wave slider between the two water scenes.
+        if (Number.isFinite(saved.daylight) && saved.daylight!==74) state.oceanCfg.daylight=saved.daylight;
+        if (typeof saved.lightning==='boolean') state.oceanCfg.lightning=saved.lightning ? 35 : 0;
+        if (state.details.opensea===false) state.oceanCfg.useJacobianFoam=false;
+        if (state.wave!==defaults.wave) Object.assign(state.oceanCfg,oceanWaveSettings(state.wave/100));
       }
     } catch { /* Private preview with storage disabled. */ }
   }
@@ -111,7 +122,7 @@
     peach:['#ffbe81','#964200'],pink:['#ffa4c8','#9e285a']
   };
   const sceneDetail = {
-    tidal:'掠过星环的流星',opensea:'碎银日辉与白沫',cyberrain:'雨夜闪电',changan:'孔明灯升空',
+    tidal:'掠过星环的流星',opensea:'碎银日辉',cyberrain:'雨夜闪电',changan:'孔明灯升空',
     snowfall:'雪夜极光',cosmic:'流星',blackhole:'相对论喷流',aurora:'极地光柱',biolum:'蓝眼泪绽放',
     bamboo:'竹林月华',prism:'彩虹光束',dune:'大漠流星',synthwave:'网格激光波',abyssal:'发光水母',
     chrome:'液态水银珠',sakura:'樱花旋舞',ember:'熔岩火雨',circadian:'飞鸟与星河',sunlit:'日光浮尘',
@@ -139,6 +150,7 @@
           `<button type="button" data-tab="${id}" aria-controls="${id}" aria-pressed="${id==='gallery'}">${glyph(path)}${name}</button>`).join('')}
       </nav>
       <div id="gallery" class="scroll">
+        <div id="ocean-presets" hidden></div>
         ${Object.entries(scenes).map(([id,title]) => `
           <button class="scene" type="button" data-id="${id}" aria-pressed="false">
             <img alt="" draggable="false"><span>${title}</span><i>${check}</i>
@@ -174,10 +186,12 @@
         <section class="scene-tool">
           <h3 id="fx-title"></h3>
           ${toggle('detail','场景特效')}
+          ${toggle('tidalWater','真实海浪')}
           ${slider('wave','海面起伏')}
-          ${slider('daylight','日照')}
-          ${toggle('lightning','远海闪电')}
+          ${toggle('tidalRipple','鼠标拨水')}
+          <small id="water-note" hidden></small>
         </section>
+        <div id="ocean-controls" hidden></div>
         <h3>交互反馈</h3>
         <div class="pairs">
           ${toggle('spotlight','边框聚光')}${toggle('pulse','思考流光')}
@@ -233,6 +247,10 @@
       </footer>
     </section>`;
   restore();
+  const ocean = createOceanPanel({ui,state,listen,thumbnails:oceanStills,onChange:reset=>{
+    if (reset) current?.water?.reset();
+    update();
+  }});
   if (typeof studioCSS === 'string') {
     const style = document.createElement('style');
     style.textContent = studioCSS;
@@ -247,29 +265,50 @@
   document.head.append(theme,vars);
   document.body.append(sky,host);
 
-  let device, ctx, format, buffer, frame, timer, minute;
+  let device, ctx, format, buffer, frame, timer, minute, oceanEngine;
+  const tidalParams = {...tideOcean.PRESETS.northsea,windSpeed:10.5,timeSpeed:.72,foamThreshold:.58};
   let current = null, pending = 0, lastDraw = 0, deadline = 0, clock = 7.8;
   let mx = .5, my = .5, tx = .5, ty = .5;
   const cache = new Map();
   const uniform = new Float32Array(12);
   let zen = false, lastAccent, light;
-  const feedback = createTideEffects({sky,host,signal});
+  const feedback = createTideEffects({sky,host,signal,dropWater});
   const sound = createTideSound();
   const spot = document.createElement('div');
   spot.id = 'tide-spot'; spot.hidden = true; spot.setAttribute('aria-hidden','true');
   document.body.append(spot);
   const detailEnabled = () => state.details[state.scene] ?? (state.scene !== 'cyberrain');
+  function settingKey(key) {
+    if (state.scene==='opensea' && key==='particles') return 'oceanParticles';
+    if (state.scene==='opensea' && key==='stars') return 'oceanStars';
+    return key;
+  }
+  function dropWater(x,y,strength) {
+    if (!current?.water || !document.hasFocus()) return;
+    const tidal = state.scene==='tidal';
+    const cfg = tidal ? tidalParams : ocean.params();
+    if (!cfg.useRippleSim) return;
+    // Both shaders use bottom-up UVs. Match the actual pitch, including parallax.
+    const horizon = tidal ? .314-(my-.5)*.018 : .5-Math.tan(cfg.camPitch-(my-.5)*.022)*1.48/1.08;
+    if (y<horizon) current.water.dropRipple(x,y,strength);
+  }
   function syncMotion() {
     const quiet = calm() || zen;
     if (quiet || !state.spotlight) spot.hidden = true;
     html.toggleAttribute('data-tide-motion',!quiet && state.pulse);
     feedback.update({scene:state.scene,accent:lastAccent,light,eco:state.eco,calm:quiet,
-      particles:state.particles,stars:state.stars,halo:state.halo,trail:state.trail,ripple:state.ripple,sparks:state.sparks});
+      particles:state[settingKey('particles')],stars:state[settingKey('stars')],halo:state.halo,
+      trail:state.trail,ripple:state.ripple,sparks:state.sparks,water:state.scene==='opensea'||state.scene==='tidal'});
     $('#motion-note').hidden = !quiet;
     $('#motion-note').textContent = zen ? '禅模式下暂时关闭交互动效' : '暂停或减少动态时，交互动效也会暂停';
   }
   function transport(mode) {
     host.dataset.render = mode;
+    const waterScene = state.scene==='opensea' || (state.scene==='tidal' && state.tidalWater);
+    const note = $('#water-note');
+    note.hidden = !waterScene || mode==='loading' || !!current?.water;
+    note.textContent = mode==='still' ? '当前仅支持静态背景。' : '当前设备使用基础海面，暂不支持物理拨水。';
+    $('[data-setting=tidalRipple]').disabled = $('[data-ocean=useRippleSim]').disabled = !current?.water;
     const available = mode === 'webgpu';
     const forced = reduced.matches || html.dataset.reducedMotion === 'true';
     $('#status').textContent = mode === 'loading' ? '加载中' : forced ? '减少动态' : state.paused ? '已暂停' :
@@ -285,7 +324,7 @@
     const day = timeOfDay();
     light = ['inkwash','matcha','sunlit'].includes(id) || id==='circadian' && day >= 7.5 && day < 16.8;
     const sceneAccent = light ? ({inkwash:'#a74032',matcha:'#31644e',sunlit:'#8d541d',circadian:'#205e92'})[id] :
-      id==='opensea' && state.daylight<38 ? '#ffb296' : SCENE_COLORS[id][0];
+      id==='opensea' ? ocean.params().accent : SCENE_COLORS[id][0];
     lastAccent = state.tone==='auto' ? sceneAccent : tones[state.tone][Number(light)];
     const dense = ['chrome','prism','blackhole','biolum','ember'].includes(id);
     const sceneShade = Math.min(95,state.shade + (dense ? 19 : light ? 13 : 0));
@@ -323,7 +362,7 @@
   threadSize.observe($('#thread-size'));
   function paintControl(input) {
     const id = input.dataset.setting;
-    if (input.type === 'checkbox') input.checked = id==='detail'?detailEnabled():state[id];
+    if (input.type === 'checkbox') input.checked = id==='detail'?detailEnabled():state[settingKey(id)];
     else {
       const value = state[id];
       input.value = value;
@@ -344,9 +383,13 @@
     for (const input of ui.querySelectorAll('[data-setting]')) paintControl(input);
     $('#fx-title').textContent = scenes[state.scene];
     $('[data-option=detail] span').textContent = sceneDetail[state.scene];
-    $('[data-option=wave]').hidden = !['opensea','tidal'].includes(state.scene);
-    $('[data-option=daylight]').hidden = state.scene !== 'opensea';
-    $('[data-option=lightning]').hidden = state.scene !== 'opensea';
+    const tidal = state.scene==='tidal', sea = state.scene==='opensea';
+    $('[data-option=wave]').hidden = $('[data-option=tidalWater]').hidden = !tidal;
+    $('[data-option=tidalRipple]').hidden = !tidal || !state.tidalWater;
+    $('#ocean-presets').hidden = $('#ocean-controls').hidden = !sea;
+    tidalParams.waveHeight = .26 + state.wave*.014;
+    tidalParams.useRippleSim = state.tidalRipple;
+    if (sea) ocean.sync();
     palette();
     syncSound();
   }
@@ -484,6 +527,7 @@
   function fallback() {
     cancel();
     current = null;
+    delete host.dataset.water;
     canvas.hidden = true;
     transport('still');
   }
@@ -501,8 +545,8 @@
     if (!current || signal.aborted || document.hidden) return;
     const still = calm();
     if (!still && now < deadline-1) return requestDraw();
+    const dt = !still && lastDraw ? Math.min(now-lastDraw,180)/1000 : 0;
     if (!still) {
-      const dt = lastDraw ? Math.min(now-lastDraw,180)/1000 : 0;
       clock += dt;
       // Match the former feel at 30 Hz instead of speeding up with the display.
       const follow = 1 - Math.pow(.925,dt*30);
@@ -514,10 +558,20 @@
     lastDraw = still ? 0 : now;
     const day = state.scene==='circadian' ? timeOfDay() : 0;
     const effects = Number(detailEnabled());
-    uniform.set([canvas.width,canvas.height,mx,my,clock,effects,aiGlow,day,state.wave/100,state.daylight/100,state.lightning ? .35 : 0,0]);
+    const tidal = state.scene==='tidal';
+    const sea = state.scene==='opensea';
+    const cfg = tidal ? tidalParams : ocean.params();
     try {
-      device.queue.writeBuffer(buffer,0,uniform);
       const encoder = device.createCommandEncoder();
+      if (current.water) {
+        current.water.step(encoder,tidal ? cfg : {...cfg,width:canvas.width,height:canvas.height,
+          mouseX:mx,mouseY:my,fxEnabled:!!effects},dt,tidal);
+      }
+      if (!sea || !current.water) {
+        const wave = sea ? (cfg.waveHeight-.34)/1.24 : state.wave/100;
+        uniform.set([canvas.width,canvas.height,mx,my,clock,effects,aiGlow,day,wave,cfg.daylight/100,cfg.lightning/100,0]);
+        device.queue.writeBuffer(buffer,0,uniform);
+      }
       const pass = encoder.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),
         loadOp:'clear',clearValue:{r:0,g:0,b:0,a:1},storeOp:'store'}]});
       pass.setPipeline(current.pipeline);
@@ -549,6 +603,18 @@
     wake();
   }
   async function compile(id) {
+    if ((id==='opensea' || id==='tidal' && state.tidalWater) && device.createComputePipelineAsync) {
+      try {
+        oceanEngine ??= tideOcean.createEngine(device);
+        const water = await oceanEngine;
+        if (signal.aborted || !device) return;
+        const surface = await water.surface(format,id==='tidal' ? {shader:tidalShader(true),buffer} : null);
+        return {...surface,water};
+      } catch {
+        // Compute may be unavailable even when ordinary WebGPU rendering works.
+        if (signal.aborted || !device) return;
+      }
+    }
     const module = device.createShaderModule({code:SHADER_MAP[id]});
     const pipeline = await device.createRenderPipelineAsync({layout:'auto',
       vertex:{module,entryPoint:'vs'},fragment:{module,entryPoint:'fs',targets:[{format}]}});
@@ -558,21 +624,27 @@
   }
   async function activate() {
     const id = state.scene;
+    const key = id==='tidal' && !state.tidalWater ? 'tidal-basic' : id;
     const sequence = ++pending;
     cancel();
     canvas.hidden = true;
     current = null;
-    if (!device) return;
+    delete host.dataset.water;
+    if (!device) return transport(host.dataset.render || 'loading');
     transport('loading');
     try {
-      if (!cache.has(id)) cache.set(id,compile(id));
-      const result = await cache.get(id);
+      if (!cache.has(key)) cache.set(key,compile(id));
+      const result = await cache.get(key);
       if (signal.aborted || sequence!==pending) return;
       current = result;
+      if (current.water) {
+        current.water.reset();
+        host.dataset.water='fft';
+      }
       transport('webgpu');
       refresh();
     } catch {
-      cache.delete(id);
+      cache.delete(key);
       if (!signal.aborted && sequence===pending) fallback();
     }
   }
@@ -586,7 +658,7 @@
       device = gpu;
       device.lost.then(() => {
         if (signal.aborted) return;
-        ++pending; cache.clear(); device = null; fallback();
+        ++pending; cache.clear(); device = oceanEngine = null; fallback();
       });
       ctx = canvas.getContext('webgpu');
       format = navigator.gpu.getPreferredCanvasFormat();
@@ -750,9 +822,12 @@
     for (const card of ui.querySelectorAll('.scene')) card.setAttribute('aria-pressed',String(card.dataset.id===id));
     settings();
     activate();
+    if (id==='opensea') $('#gallery').scrollTop=0;
   }
   function reveal() {
-    if (!$('#gallery').hidden) $('.scene[aria-pressed=true]').scrollIntoView({block:'nearest'});
+    if ($('#gallery').hidden) return;
+    if (state.scene==='opensea') $('#gallery').scrollTop=0;
+    else $('.scene[aria-pressed=true]').scrollIntoView({block:'nearest'});
   }
   function display(value,from=trigger) {
     const focused = !!ui.activeElement;
@@ -816,8 +891,9 @@
     if (id==='detail') state.details[state.scene]=value;
     else {
       if (id==='width') state.widthMode='custom';
-      state[id]=value;
+      state[settingKey(id)]=value;
     }
+    if (id==='tidalWater') { settings(); save(); activate(); return; }
     if (id==='timerChime' || id==='replyChime') {
       if (value) unlock();
       syncSound(); save();
@@ -911,7 +987,7 @@
     html.removeAttribute('data-tide-wide');
     ++pending;
     observer.disconnect(); clearInterval(minute); cancel();
-    cache.clear(); current=null;
+    cache.clear(); current=oceanEngine=null;
     ctx?.unconfigure(); buffer?.destroy(); device?.destroy();
     for (const el of [host,sky,theme,vars]) el.remove();
     html.removeAttribute('data-tide');
@@ -920,6 +996,155 @@
   }
   window.__tideAtelier = { destroy, open() { display(true); return true; } };
   select(state.scene);
-  transport('loading');
   start();
 })();
+
+// Use the same normalised strength for legacy preferences and the quick control.
+function oceanWaveSettings(t) {
+  return {windSpeed:4.2+t*18.8,waveHeight:.34+t*1.24,choppiness:.36+t*1.16,foamThreshold:.42+t*.4};
+}
+
+function createOceanPanel({ui,state,listen,onChange,thumbnails}) {
+  const {PRESETS,PRESET_GROUPS,PALETTE_INDEX} = tideOcean;
+  const gallery = ui.querySelector('#ocean-presets');
+  const controls = ui.querySelector('#ocean-controls');
+  const palettes = {
+    northsea:'北海冷石板',deep:'深渊墨蓝',tropical:'晴空碧海',moonlight:'子夜蓝海',
+    arctic:'玄武冷钢',amber_dusk:'琥珀暮色',aurora:'青绿极光',jade_mist:'青岚晨雾'
+  };
+  const switches = {
+    useClouds:'云天倒影',useJacobianFoam:'碎浪白沫',useRippleSim:'鼠标拨水',shallowMode:'浅滩焦散'
+  };
+  const basic = {
+    wave:['风浪强度',10,100,1,v=>v+'%'],
+    daylight:['日照',0,100,1,v=>v+'%'],
+    lightning:['海上闪电',0,100,1,v=>v===0?'关':(v<35?'远雷':v<70?'阵雷':'风暴')+' · '+v+'%']
+  };
+  const advanced = {
+    windSpeed:['风速',3,25,.1,v=>v.toFixed(1)+' m/s'],
+    waveHeight:['浪高倍率',.25,1.9,.01,v=>v.toFixed(2)+'×'],
+    choppiness:['浪峰陡度',.1,1.7,.01,v=>v.toFixed(2)],
+    windDir:['风向',-60,60,1,v=>v+'°'],
+    timeSpeed:['海流速度',0,1.8,.01,v=>v===0?'暂停':v.toFixed(2)+'×'],
+    cloudCover:['云层覆盖',0,100,1,v=>v+'%'],
+    specStrength:['水光强度',.2,2,.01,v=>Math.round(v*100)+'%'],
+    camHeight:['机位高度',2.5,12,.1,v=>v.toFixed(1)+' m'],
+    camPitch:['镜头俯仰',-.38,-.08,.005,v=>(v*180/Math.PI).toFixed(1)+'°']
+  };
+  const ranges = {...basic,...advanced};
+  const sliders = list => Object.entries(list).map(([key,[label,min,max,step]])=>`
+    <label class="range"><span>${label}</span><output></output>
+      <input type="range" data-ocean="${key}" aria-label="${label}" min="${min}" max="${max}" step="${step}">
+    </label>`).join('');
+
+  gallery.innerHTML = `
+    <div class="section-title"><h3>远海海况</h3><small role="status"></small>
+      <button type="button" data-ocean-edit>微调</button>
+    </div>
+    ${PRESET_GROUPS.map(({title,keys})=>`
+      <div role="group" aria-label="${title}" class="ocean-set">
+        <span>${title}</span>
+        ${keys.map(key=>`
+          <button type="button" data-ocean-preset="${key}" title="${PRESETS[key].tip}">
+            <img alt="" draggable="false" loading="lazy" src="${thumbnails[key]}">
+            <span>${PRESETS[key].label}</span>
+          </button>`).join('')}
+      </div>`).join('')}`;
+  controls.innerHTML = `
+    <div class="section-title"><h3 role="status"></h3>
+      <button type="button" data-ocean-back>切换海况</button>
+      <button type="button" data-ocean-reset>恢复预设</button>
+    </div>
+    ${sliders(basic)}
+    <div class="pairs">${Object.entries(switches).map(([key,label])=>`
+      <label class="row"><span>${label}</span><input type="checkbox" role="switch" data-ocean="${key}"></label>`).join('')}
+    </div>
+    <details><summary>进阶海况参数</summary>
+      <label class="row">海水色调<select data-ocean="palette">
+        ${Object.keys(PALETTE_INDEX).map(key=>`<option value="${key}">${palettes[key]}</option>`).join('')}
+      </select></label>
+      ${sliders(advanced)}
+    </details>`;
+  const cards = gallery.querySelectorAll('[data-ocean-preset]');
+  const fields = controls.querySelectorAll('[data-ocean]');
+  const reset = controls.querySelector('[data-ocean-reset]');
+  let params;
+
+  // Only persist the difference from the chosen preset, including after a reload.
+  function sync() {
+    if (typeof state.oceanPreset!=='string' || !Object.hasOwn(PRESETS,state.oceanPreset)) state.oceanPreset='northsea';
+    const base = PRESETS[state.oceanPreset];
+    const saved = state.oceanCfg || {};
+    const overrides = {};
+    for (const [key,[,min,max,step]] of Object.entries({...ranges,foamThreshold:['',.4,.82,.01]})) {
+      if (key==='wave' || !Number.isFinite(saved[key])) continue;
+      const value = Number((Math.round(Math.max(min,Math.min(max,saved[key]))/step)*step).toFixed(3));
+      if (value!==base[key]) overrides[key]=value;
+    }
+    for (const key of Object.keys(switches)) {
+      if (typeof saved[key]==='boolean' && saved[key]!==base[key]) overrides[key]=saved[key];
+    }
+    if (typeof saved.palette==='string' && Object.hasOwn(PALETTE_INDEX,saved.palette) && saved.palette!==base.palette) {
+      overrides.palette=saved.palette;
+    }
+    state.oceanCfg=overrides;
+    params={...base,...overrides};
+    if (overrides.useJacobianFoam!==undefined) params.useSubsurfaceVeil=params.useJacobianFoam;
+    const custom = Object.keys(overrides).length>0;
+    const label = base.label+(custom?' · 自定义':'');
+    gallery.querySelector('small').textContent=controls.querySelector('h3').textContent=label;
+    reset.disabled=!custom;
+    for (const card of cards) {
+      const selected = card.dataset.oceanPreset===state.oceanPreset;
+      card.setAttribute('aria-pressed',String(selected && !custom));
+      card.toggleAttribute('data-base',selected && custom);
+    }
+    for (const input of fields) {
+      const key = input.dataset.ocean;
+      if (input.type==='checkbox') input.checked=params[key];
+      else if (key==='palette') input.value=params.palette;
+      else {
+        if (key==='camHeight') {
+          // Mirror the renderer's clearance above the highest wave.
+          const peak = Math.max(1.35,3.15*Math.min(params.waveHeight,1.85));
+          input.min=Math.ceil((peak+1.15)*10)/10;
+        }
+        input.value = key==='wave' ? Math.round(10+(params.windSpeed-4.2)*90/18.8) : params[key];
+        const v = input.valueAsNumber;
+        input.style.setProperty('--fill',100*(v-input.min)/(input.max-input.min)+'%');
+        const text = ranges[key][4](v);
+        input.previousElementSibling.textContent=text;
+        input.setAttribute('aria-valuetext',text);
+        if (key==='cloudCover') input.disabled=!params.useClouds;
+      }
+    }
+  }
+
+  function showTab(id,target) {
+    ui.querySelector('[data-tab='+id+']').click();
+    ui.querySelector('#'+id).scrollTop=0;
+    target.focus();
+  }
+  listen(gallery.querySelector('[data-ocean-edit]'),'click',()=>showTab('fx',fields[0]));
+  listen(controls.querySelector('[data-ocean-back]'),'click',()=>showTab('gallery',
+    gallery.querySelector('[data-ocean-preset="'+state.oceanPreset+'"]')));
+  function choose(key) {
+    state.oceanPreset=key;
+    state.oceanCfg={};
+    onChange(true);
+  }
+  for (const card of cards) listen(card,'click',()=>choose(card.dataset.oceanPreset));
+  listen(reset,'click',()=>choose(state.oceanPreset));
+  listen(controls,'input',({target})=>{
+    const key = target.dataset.ocean;
+    if (!key) return;
+    const cfg = state.oceanCfg;
+    if (key==='wave') {
+      Object.assign(cfg,oceanWaveSettings((target.valueAsNumber-10)/90));
+    } else if (target.type==='checkbox') cfg[key]=target.checked;
+    else cfg[key]=key==='palette' ? target.value : target.valueAsNumber;
+    onChange();
+  });
+  sync();
+  return {sync,params:()=>params};
+}

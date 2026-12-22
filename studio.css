@@ -44,7 +44,7 @@ nav { border-radius: 12px; padding: 3px; margin: 12px 0; background-color:var(--
 nav button { flex:1; height: 48px; font-size:12px; flex-direction:column; gap:3px; color: var(--tide-quiet); font-weight: 550; }
 nav button[aria-pressed=true] { background: var(--tide-panel); color:var(--tide-ink); box-shadow: 0 2px 6px #0001; }
 .scroll { flex:1; min-height:0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color:var(--tide-line) transparent; padding: 4px; margin: -4px; }
-#gallery { display:grid; align-content:start; grid-template-columns: repeat(3,minmax(0,1fr)); gap:8px; }
+#gallery { display:grid; align-content:start; grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows:max-content; gap:8px; }
 .scene { position: relative; overflow:hidden; border-radius: 11px; aspect-ratio: 1.62; background:var(--tide-panel); color:#fff; }
 .scene img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition: transform .32s; }
 .scene:hover img { transform:scale(1.065); }
@@ -106,6 +106,51 @@ h3 { font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif
 #fx-title { font-size:14px; color:var(--tide-accent); }
 #fx .scene-tool { background:linear-gradient(120deg,var(--tide-tint),var(--foot)); padding:14px 14px 8px; border-radius:14px; }
 .scene-tool .range { margin:8px 0; }
+#ocean-presets { grid-column:1/-1; margin-bottom:4px; padding-bottom:14px; border-bottom:1px solid var(--tide-line); }
+#ocean-presets small { margin-left:2px; color:var(--tide-soft); }
+.ocean-set { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px 8px; margin-top:9px; }
+.ocean-set > span { grid-column:1/-1; color:var(--tide-quiet); font-size:12px; }
+[data-ocean-preset] {
+  height:54px; position:relative; overflow:hidden; justify-content:flex-start; align-items:flex-end;
+  background:var(--tide-panel); color:#fff; font-weight:540; font-size:12px;
+}
+[data-ocean-preset] img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+[data-ocean-preset] span {
+  position:relative; width:100%; text-align:left; padding:12px 0 6px 9px; text-shadow:0 1px 4px #000a;
+  background:linear-gradient(transparent,#041123df);
+}
+[data-ocean-preset]:hover img { filter:brightness(1.25); }
+[data-ocean-preset][aria-pressed=true] { box-shadow:0 0 0 2px var(--tide-accent); }
+[data-ocean-preset][aria-pressed=true]::after {
+  content:""; position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%;
+  background:var(--tide-accent); box-shadow:0 0 0 2px #06192594;
+}
+[data-ocean-preset][data-base] { outline:1px dashed var(--tide-accent); outline-offset:1px; }
+[data-ocean-preset]:focus-visible { outline:2px solid var(--tide-ink); outline-offset:2px; }
+:host(:not([data-water=fft])) #ocean-controls :is(.pairs,details),
+:host([data-render=still]) :is(#ocean-presets,#ocean-controls) { display:none; }
+#ocean-controls { margin-top:14px; }
+#ocean-controls .section-title { flex-wrap:wrap; margin-bottom:12px; }
+#ocean-controls h3 { margin-right:auto; }
+#ocean-controls .range { margin-bottom:8px; }
+#ocean-controls .range:has(:disabled) { opacity:.5; }
+#ocean-controls :disabled { cursor:default; }
+#ocean-controls summary { padding:10px 0; cursor:pointer; color:var(--tide-soft); font-weight:550; }
+#ocean-controls details .row { margin-bottom:10px; }
+#ocean-controls select {
+  background:var(--tide-panel); border:1px solid var(--tide-line); border-radius:8px;
+  color:var(--tide-ink); padding:5px 8px; font:inherit; cursor:pointer;
+}
+#ocean-controls :is(summary,select):focus-visible { outline:2px solid var(--tide-accent); outline-offset:2px; }
+@media (max-width:360px), (max-height:620px) {
+  [data-ocean-preset] { height:42px; }
+  [data-ocean-preset] span { padding-left:6px; }
+  .ocean-set { margin-top:6px; }
+}
+@media (max-width:360px) {
+  #ocean-controls .section-title button { padding:0 6px; }
+  #ocean-controls h3 { font-size:12px; }
+}
 .pairs { display:grid; grid-template-columns: 1fr 1fr; gap:0 28px; margin-top:5px; }
 #motion-note, #audio-note:not(:empty) { display:block; margin:10px 0 0; }
 input[type=checkbox] { flex-shrink:0; }
