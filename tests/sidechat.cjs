@@ -20,7 +20,7 @@ async function test() {
       const style = document.createElement('style');
       style.textContent = `
         main { display:flex; isolation:isolate; position:relative; }
-        main::before { content:""; position:absolute; inset:0; z-index:-1; background:white; }
+        main[class~="electron:before:bg-surface"]::before { content:""; position:absolute; inset:0; z-index:-1; background:white; }
         [data-app-shell-main-pane] { flex:1; min-width:0; }
         #side-pane { flex-basis:360px; padding:0; }
         #outer, #inside { height:100%; contain:layout paint; background:var(--app-shell-panel-background,white); }
@@ -153,9 +153,34 @@ async function test() {
     }
     await launcher.evaluate(el => el.remove());
     assert.deepEqual(await fills(),Array(3).fill('rgb(255, 255, 255)'));
+
+    // The macOS page surface paints a separate backing across both panes.
+    await page.evaluate(() => {
+      const main = document.querySelector('main');
+      main.classList.remove('electron:before:bg-surface');
+      main.append(document.querySelector('#side-pane'));
+      document.querySelector('#new-tab').innerHTML = '<div data-new-tab-scroll-root></div>';
+      main.insertAdjacentHTML('beforebegin','<div aria-hidden="true" data-app-shell-surface-backing></div>');
+    });
+    await page.addStyleTag({content:`
+      [data-app-shell-surface-backing] { position:absolute; inset:0 0 0 298px; pointer-events:none; }
+      [data-app-shell-surface-backing]::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--color-surface); }
+      [data-app-shell-surface-backing]::after { content:""; position:absolute; inset:0; z-index:45; outline:1px solid var(--color-border); }
+    `});
+    const backing = () => page.locator('[data-app-shell-surface-backing]').evaluate(el => [
+      getComputedStyle(el,'::before').backgroundColor, getComputedStyle(el,'::after').outlineStyle
+    ]);
+    for (const scene of ['tidal','inkwash']) {
+      await page.locator('[data-pick='+scene+']').click();
+      assert.deepEqual(await backing(),['rgba(0, 0, 0, 0)','solid'],scene);
+      assert.deepEqual(await fills(),Array(3).fill('rgba(0, 0, 0, 0)'));
+    }
+    await launcher.evaluate(el => el.remove());
+    assert.deepEqual(await fills(),['rgba(0, 0, 0, 0)','rgb(255, 255, 255)','rgb(255, 255, 255)']);
     await page.locator('#side-pane').evaluate(el => el.remove());
+    assert.deepEqual(await backing(),['rgba(0, 0, 0, 0)','solid']);
     assert.equal((await open.boundingBox()).y,initial.y);
-    console.log('PASS: side chat, new tab, search, keyboard navigation, dark/light colors, growing draft and inactive tabs');
+    console.log('PASS: macOS shared backing, side chat, new tab, search, keyboard navigation, dark/light colors, growing draft and inactive tabs');
   } finally {
     await browser.close();
   }

@@ -1,4 +1,4 @@
-/* ChatGPT macOS 26.1209. Preserve native density, typography and hit regions. */
+/* ChatGPT macOS. Preserve native density, typography and hit regions. */
 html[data-tide] {
   --tide-base: #071321;
   --tide-panel: #112433;
@@ -83,6 +83,8 @@ html[data-tide] body > #tide-sky {
   content: ""; position: absolute; inset: 0;
   background: var(--tide-base); opacity: var(--tide-veil);
 }
+/* The macOS backing paints the fill on ::before and its hairline on ::after. */
+html[data-tide] [data-app-shell-surface-backing]::before,
 html[data-tide] :is(#root, [data-codex-viewport], [data-app-shell-frame],
   [data-app-shell-workspace-row], [data-app-shell-workspace], [data-app-shell-surface-backing],
   main[data-app-shell-main-surface="default"], [data-app-shell-main-pane],
