@@ -13,7 +13,8 @@ html[data-tide] {
   --tide-glass: color-mix(in srgb, var(--tide-panel) 84%, transparent);
   --tide-bubble: color-mix(in srgb, var(--tide-accent) 15%, var(--tide-glass));
   --tide-raised: color-mix(in srgb, var(--tide-panel) 91%, transparent);
-  color-scheme: dark !important;
+  --tide-scheme: dark;
+  color-scheme: var(--tide-scheme) !important;
   background: var(--tide-base) !important;
 }
 html[data-tide="light"] {
@@ -25,7 +26,7 @@ html[data-tide="light"] {
   --tide-shadow: #51433121;
   --tide-on: #fff;
   --tide-bubble: color-mix(in srgb, var(--tide-accent) 14%, #ffffffdf);
-  color-scheme: light !important;
+  --tide-scheme: light;
 }
 
 html[data-tide]:root {
@@ -344,6 +345,22 @@ html[data-tide] [data-user-message-bubble] {
 }
 html[data-tide] [data-user-message-bubble] :is([data-markdown-text-tone="user-message"],.text-user-message) {
   color: var(--tide-ink) !important;
+}
+/* The client's link contrast calculation still assumes its original bubble fill. */
+html[data-tide] [data-user-message-bubble] a[data-inline-mention-interactive] {
+  color: color-mix(in srgb, var(--tide-accent), var(--tide-ink));
+  & :is([data-tone="accent"], [data-tone="icon-link"]) { color: inherit; }
+}
+/* Rich replies get their own native palette. Keep nested cards and code free to set theirs. */
+html[data-tide] :is([data-dil-source-message-id], [data-chatgpt-assistant-response], [data-turn-transcript])
+  [data-dil-response] {
+  color-scheme: var(--tide-scheme);
+  --color-text: var(--tide-ink);
+  --color-text-prose: var(--tide-ink);
+  --color-text-emphasis: var(--tide-ink);
+  --color-text-secondary: var(--tide-soft);
+  --color-text-tertiary: var(--tide-quiet);
+  color: var(--tide-ink);
 }
 html[data-tide="dark"] :is([data-markdown-text-style="assistant-message"], [data-turn-transcript]) {
   text-shadow: 0 1px 4px #001020a6;
